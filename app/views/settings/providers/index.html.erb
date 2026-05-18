@@ -6,6 +6,24 @@
     <%= link_to "← Settings", settings_path %>
   </header>
 
+  <% if flash[:notice] %><p role="status"><%= flash[:notice] %></p><% end %>
+  <% if flash[:alert]  %><p role="alert" class="txt-negative"><%= flash[:alert] %></p><% end %>
+
+  <% if @ollama_discovery %>
+    <section class="surface pad margin-block flex justify-between align-center gap">
+      <div>
+        <p>
+          <strong>Ollama detected</strong> at <code><%= @ollama_discovery[:url] %></code>
+        </p>
+        <p class="txt-subtle txt-x-small">
+          <%= @ollama_discovery[:models].size %>
+          model<%= "s" if @ollama_discovery[:models].size != 1 %> installed<%= ": #{@ollama_discovery[:models].first(3).join(", ")}" if @ollama_discovery[:models].any? %>
+        </p>
+      </div>
+      <%= button_to "Enable Ollama", settings_ollama_discovery_path, method: :post %>
+    </section>
+  <% end %>
+
   <ul class="flex flex-column gap-half">
     <% @providers.each do |provider| %>
       <li class="flex justify-between align-center pad-block-half">

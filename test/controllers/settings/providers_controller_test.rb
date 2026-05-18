@@ -8,8 +8,12 @@ class Settings::ProvidersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "index lists providers (admin)" do
-    sign_in_as(@admin)
-    get settings_providers_path
+    # Stub the discovery probe so tests don't depend on whether a real
+    # Ollama is running on the host machine (WebMock allows localhost).
+    with_singleton_method(Ollama::Discovery, :probe, ->(**) { nil }) do
+      sign_in_as(@admin)
+      get settings_providers_path
+    end
     assert_response :success
     assert_includes response.body, "anthropic"
   end
@@ -58,5 +62,42 @@ class Settings::ProvidersControllerTest < ActionDispatch::IntegrationTest
     }
     assert_equal original, @provider.reload.api_key
     assert_equal "https://example.test", @provider.reload.base_url
+  end
+
+  test "index renders Ollama auto-detect banner when probe finds a reachable host" do
+    # No enabled Ollama config in fixtures (it's enabled: false), so the
+    # banner is eligible to show.
+    probe_result = { url: "http://localhost:11434", models: %w[llama3 mistral] }
+    with_singleton_method(Ollama::Discovery, :probe, ->(**) { probe_result }) do
+      sign_in_as(@admin)
+      get settings_providers_path
+    end
+    assert_response :success
+    assert_match(/Ollama detected/, response.body)
+    assert_match(/Enable Ollama/, response.body)
+  end
+
+  test "index does NOT render the banner once an Ollama config is enabled" do
+    provider_configs(:ollama).update!(enabled: true)
+
+    # Even if probe would succeed, the banner must stay hidden. Make probe
+    # blow up so the controller's gate (no enabled config => probe) is the
+    # only thing that can suppress it.
+    with_singleton_method(Ollama::Discovery, :probe, ->(**) { raise "should not be called" }) do
+      sign_in_as(@admin)
+      get settings_providers_path
+    end
+    assert_response :success
+    refute_match(/Ollama detected/, response.body)
+    refute_match(/Enable Ollama/, response.body)
+  end
+
+  test "index hides the banner when probe returns nil" do
+    with_singleton_method(Ollama::Discovery, :probe, ->(**) { nil }) do
+      sign_in_as(@admin)
+      get settings_providers_path
+    end
+    assert_response :success
+    refute_match(/Ollama detected/, response.body)
   end
 end

@@ -4,6 +4,7 @@ class Settings::ProvidersController < ApplicationController
 
   def index
     @providers = ProviderConfig.order(:provider)
+    @ollama_discovery = discover_ollama
   end
 
   def show
@@ -17,6 +18,15 @@ class Settings::ProvidersController < ApplicationController
   private
     def set_provider
       @provider = ProviderConfig.find(params[:id])
+    end
+
+    # Surface the auto-detect banner only when the admin has no enabled
+    # Ollama config yet — once they've adopted it, the banner is just
+    # noise. Probe returns nil on any failure (timeout, conn refused, 4xx,
+    # malformed body) so the banner silently disappears.
+    def discover_ollama
+      return nil if @providers.any? { |p| p.provider == "ollama" && p.enabled? }
+      Ollama::Discovery.probe
     end
 
     # Strip a blank :api_key so "leave blank to keep current" doesn't clobber

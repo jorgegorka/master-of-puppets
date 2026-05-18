@@ -23,6 +23,9 @@ Rails.application.routes.draw do
       resources :providers, only: %i[index show update] do
         scope module: :providers do
           resource :test, only: %i[create]
+          collection do
+            resource :ollama_discovery, only: %i[create], controller: "ollama_discoveries"
+          end
         end
       end
     end
