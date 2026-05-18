@@ -43,6 +43,17 @@ class Settings::Providers::OllamaDiscoveriesControllerTest < ActionDispatch::Int
     assert_redirected_to settings_provider_path(config)
   end
 
+  test "redirects with alert when probe returns empty model list" do
+    sign_in_as users(:one)
+    with_singleton_method(Ollama::Discovery, :probe, ->(**) { { url: "http://localhost:11434", models: [] } }) do
+      assert_no_changes -> { ProviderConfig.where(provider: "ollama", enabled: true).count } do
+        post settings_ollama_discovery_path
+      end
+    end
+    assert_redirected_to settings_providers_path
+    assert_match(/no models installed/i, flash[:alert])
+  end
+
   test "admin + Ollama unreachable → redirects to index with alert" do
     with_singleton_method(Ollama::Discovery, :probe, ->(**) { nil }) do
       sign_in_as(@admin)
