@@ -5,6 +5,7 @@
 
   <nav class="flex gap pad-block">
     <%= link_to "Providers", settings_providers_path %>
+    <%= link_to "API tokens", settings_api_tokens_path if Current.user&.admin? %>
   </nav>
 
   <%= form_with model: @user_setting, url: settings_path, method: :patch, class: "flex flex-column gap" do |f| %>

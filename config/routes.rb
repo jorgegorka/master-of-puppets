@@ -28,6 +28,7 @@ Rails.application.routes.draw do
           end
         end
       end
+      resources :api_tokens, only: %i[index new create destroy]
     end
   end
 

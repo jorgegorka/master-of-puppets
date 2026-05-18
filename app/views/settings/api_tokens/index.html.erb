@@ -1,0 +1,46 @@
+<% content_for :title, "API tokens" %>
+
+<section class="pad max-width center">
+  <header class="flex justify-between align-center">
+    <h1>API tokens</h1>
+    <%= link_to "← Settings", settings_path %>
+  </header>
+
+  <% if flash[:notice] %><p role="status" class="txt-positive"><%= flash[:notice] %></p><% end %>
+  <% if flash[:alert]  %><p role="alert"  class="txt-negative"><%= flash[:alert]  %></p><% end %>
+
+  <% if flash[:revealed_token] %>
+    <article class="surface pad margin-block" role="alert">
+      <p><strong>New token</strong> — copy this value now. You won't see it again.</p>
+      <pre class="pad-half"><code><%= flash[:revealed_token] %></code></pre>
+    </article>
+  <% end %>
+
+  <p class="margin-block">
+    <%= link_to "New token", new_settings_api_token_path %>
+  </p>
+
+  <% if @api_tokens.any? %>
+    <ul class="flex flex-column gap-half">
+      <% @api_tokens.each do |token| %>
+        <li class="flex justify-between align-center pad-block-half">
+          <span>
+            <%= token.name %>
+            <span class="txt-subtle txt-x-small">— prefix <%= token.prefix %></span>
+          </span>
+          <span class="flex gap align-center">
+            <span class="txt-subtle txt-x-small">
+              <%= token.last_used_at ? "Last used #{time_ago_in_words(token.last_used_at)} ago" : "Never used" %>
+            </span>
+            <%= button_to "Revoke", settings_api_token_path(token),
+                          method: :delete,
+                          data: { turbo_confirm: "Revoke #{token.name}?" },
+                          class: "btn btn-danger" %>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="txt-subtle">No tokens yet.</p>
+  <% end %>
+</section>
