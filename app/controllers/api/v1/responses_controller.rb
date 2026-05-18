@@ -1,0 +1,115 @@
+module Api
+  module V1
+    # POST /v1/responses — OpenAI Responses API endpoint.
+    #
+    # Two modes:
+    #
+    #   * `stream: true`  → ActionController::Live response with
+    #                       `text/event-stream`. Each internal stream event is
+    #                       translated to one-or-more OpenAI SSE frames and
+    #                       flushed to the wire as it happens.
+    #
+    #   * `stream: false` → blocks until `advance!` returns, then renders a
+    #                       single OpenAI-shape JSON envelope. Same wire shape
+    #                       as the terminal `response.completed` SSE frame.
+    #
+    # The chat/message records persist in either case; the SSE mode just
+    # multiplexes the existing streaming loop onto the open HTTP socket.
+    class ResponsesController < BaseController
+      include ActionController::Live
+
+      def create
+        chat_session, assistant = OpenaiCompat::ResponsesAdapter.to_internal(
+          request.parameters, user: Current.user
+        )
+
+        if stream?
+          stream_sse(assistant)
+        else
+          assistant.advance!
+          render json: build_completed_envelope(assistant)
+        end
+      rescue OpenaiCompat::ResponsesAdapter::InvalidRequestError => e
+        render_invalid_request(e.message)
+      rescue ArgumentError => e
+        # Defensive: any coercion path inside the adapter or translator that
+        # surfaces as ArgumentError still maps to a 400 OpenAI-shape envelope
+        # rather than a 500.
+        render_invalid_request(e.message)
+      end
+
+      private
+        def stream?
+          ActiveModel::Type::Boolean.new.cast(request.parameters[:stream])
+        end
+
+        def stream_sse(assistant)
+          response.headers["Content-Type"]      = "text/event-stream"
+          response.headers["Cache-Control"]     = "no-cache"
+          # Tell nginx (and friends) not to buffer the response. SSE is
+          # useless if a proxy holds the whole stream until completion.
+          response.headers["X-Accel-Buffering"] = "no"
+
+          ctx    = OpenaiCompat::ResponsesTranslator::Context.new(assistant_message: assistant)
+          writer = ->(event) { write_sse_frames(ctx, event) }
+
+          assistant.advance!(sse_writer: writer)
+        ensure
+          response.stream.close
+        end
+
+        # Translate one internal event into 0..N SSE frames and write them to
+        # the wire. Errors from a closed stream (client disconnected) bubble
+        # up to the `ensure` block in `stream_sse`.
+        def write_sse_frames(ctx, event)
+          OpenaiCompat::ResponsesTranslator.translate(event, ctx).each do |frame|
+            response.stream.write("event: #{frame[:event]}\n")
+            response.stream.write("data: #{JSON.generate(frame[:data])}\n\n")
+          end
+        end
+
+        # Non-streaming JSON envelope: mirror the `response.completed` SSE
+        # frame's `response` payload so the wire shape is identical whether
+        # the client chose `stream: true` or not.
+        def build_completed_envelope(assistant)
+          assistant.reload
+          text = collect_output_text(assistant)
+          input  = assistant.prompt_tokens.to_i
+          output = assistant.completion_tokens.to_i
+          {
+            id:     "resp_#{SecureRandom.hex(12)}",
+            object: "response",
+            model:  assistant.model,
+            status: "completed",
+            output: [ {
+              type:    "message",
+              role:    "assistant",
+              content: [ { type: "output_text", text: text } ]
+            } ],
+            usage:  {
+              input_tokens:  input,
+              output_tokens: output,
+              total_tokens:  input + output
+            }
+          }
+        end
+
+        def collect_output_text(assistant)
+          Array(assistant.content_blocks).filter_map do |block|
+            next unless block.is_a?(Hash) && block["type"] == "text"
+
+            block["text"].to_s
+          end.join
+        end
+
+        def render_invalid_request(message)
+          render_openai_error(
+            message: message,
+            type:    "invalid_request_error",
+            code:    "invalid_request",
+            status:  :bad_request
+          )
+        end
+    end
+  end
+end

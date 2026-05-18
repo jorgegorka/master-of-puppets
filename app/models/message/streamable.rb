@@ -6,7 +6,17 @@ module Message::Streamable
   # otherwise blow past the provider's context window and 400 every call.
   MAX_SKILL_BODY_BYTES = 64_000
 
-  def advance!(iteration: 1)
+  # `sse_writer:` is an optional callable invoked for every stream event the
+  # adapter emits, in addition to the existing Action Cable broadcast. The
+  # OpenAI-compatible /v1/responses controller threads one through so the
+  # turn can fan out to both the chat UI (Action Cable) AND the open HTTP
+  # connection (SSE) without duplicating the streaming loop.
+  #
+  # The writer is intentionally dropped on the rate-limit retry path: the
+  # original HTTP request will have already received an error response, and
+  # the retry happens server-side via Message::AdvanceJob. Letting the writer
+  # survive that boundary would mean writing to a closed socket.
+  def advance!(iteration: 1, sse_writer: nil)
     raise Llm::ToolLoopExceeded, "exceeded #{MAX_TOOL_ITERATIONS} tool iterations" if iteration > MAX_TOOL_ITERATIONS
 
     transition_to_streaming!
@@ -19,11 +29,12 @@ module Message::Streamable
     ) do |event|
       apply_stream_event!(event)
       broadcast_event(event)
+      sse_writer&.call(event)
     end
 
     if needs_tool_loop?
       run_tool_calls!
-      advance!(iteration: iteration + 1)
+      advance!(iteration: iteration + 1, sse_writer: sse_writer)
     else
       finalize!(usage)
     end

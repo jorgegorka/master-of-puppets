@@ -88,11 +88,12 @@ Rails.application.routes.draw do
     end
   end
 
-  # OpenAI-compatible API surface (Phase 7). Concrete actions land in 7.7/7.8;
-  # the namespace exists now so Api::V1::BaseController can be exercised in
-  # isolation.
-  namespace :api do
-    namespace :v1 do
-    end
+  # OpenAI-compatible API surface (Phase 7). The wire path is `/v1/*` (no `/api`
+  # prefix) to match OpenAI's URL shape exactly — clients like Cursor/Continue
+  # hardcode `/v1/responses`. The `module: "api/v1"` bridge keeps the
+  # controllers under `Api::V1::*` in the codebase so they're filesystem-isolated
+  # from web controllers (different base class, no CSRF, no session cookies).
+  namespace :v1, module: "api/v1" do
+    resource :responses, only: %i[create], controller: "responses"
   end
 end
