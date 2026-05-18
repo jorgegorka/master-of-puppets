@@ -87,4 +87,12 @@ Rails.application.routes.draw do
       resource :discovery, only: %i[create]
     end
   end
+
+  # OpenAI-compatible API surface (Phase 7). Concrete actions land in 7.7/7.8;
+  # the namespace exists now so Api::V1::BaseController can be exercised in
+  # isolation.
+  namespace :api do
+    namespace :v1 do
+    end
+  end
 end

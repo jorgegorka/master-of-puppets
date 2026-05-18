@@ -23,4 +23,12 @@ class ApiToken < ApplicationRecord
     record = find_by(prefix: prefix)
     record&.authenticate_token(secret) || nil
   end
+
+  # Records a "used" event and bumps last_used_at without touching updated_at
+  # or running validations/callbacks — called from Api::V1::BaseController on
+  # successful bearer-token auth.
+  def authenticate_used!
+    update_column(:last_used_at, Time.current)
+    track_event :used
+  end
 end
