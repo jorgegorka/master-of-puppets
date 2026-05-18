@@ -10,6 +10,11 @@ module Llm
 
     DEFAULT_TIMEOUT = Integer(ENV.fetch("MOP_OPENAI_TIMEOUT", 120))
     DEFAULT_PING_MODEL = "gpt-4o-mini".freeze
+    # Soft cap on the SSE reassembly buffer. A misbehaving upstream that never
+    # sends a frame separator (\n\n / \r\n\r\n / \r\r) would otherwise grow the
+    # buffer unbounded until the process OOMs. Tripping the cap aborts the
+    # request with Llm::Error.
+    MAX_BUFFER_BYTES = 4 * 1024 * 1024 # 4 MiB
 
     def initialize(config)
       @config = config
@@ -27,6 +32,7 @@ module Llm
 
       state = StreamState.new(&block)
       buffer = +""
+      overflowed = false
 
       response = @conn.post("/v1/chat/completions") do |req|
         req.headers["Authorization"] = "Bearer #{@config.api_key}"
@@ -34,14 +40,31 @@ module Llm
         req.headers["Content-Type"]  = "application/json"
         req.body                     = JSON.generate(payload)
         req.options.on_data          = lambda do |chunk, _size, _env|
+          next if overflowed
+
           buffer << chunk.to_s
-          while (idx = buffer.index("\n\n"))
+          # SSE spec allows \n\n, \r\n\r\n, or \r\r as frame separators.
+          # OpenAI uses \n\n but custom OpenAI-compatible endpoints (e.g. some
+          # vLLM / LMStudio builds) emit \r\n line endings.
+          while (idx = buffer.index(/\n\n|\r\n\r\n|\r\r/))
+            match_len = Regexp.last_match(0).length
             frame = buffer[0...idx]
-            buffer.replace(buffer[(idx + 2)..] || "")
+            buffer.replace(buffer[(idx + match_len)..] || "")
             state.feed(frame)
+          end
+
+          # Soft cap. Raising here is unreliable — net-http's read_chunk loop
+          # may swallow the exception depending on Ruby version. Set a flag,
+          # drain the rest of the response cheaply, then raise after the
+          # request returns.
+          if buffer.bytesize > MAX_BUFFER_BYTES
+            overflowed = true
+            buffer.clear
           end
         end
       end
+
+      raise Llm::Error, "OpenAI SSE buffer overflow (#{MAX_BUFFER_BYTES} bytes)" if overflowed
 
       raise_for_status!(response)
 
@@ -204,8 +227,10 @@ module Llm
       # Per-stream state machine. Owns the "which block index is currently
       # open" bookkeeping that the OpenAI wire protocol *doesn't* carry but
       # downstream consumers (Message::Streamable) need. Tool-call indices on
-      # the wire are reassigned to dense content_block indices (text is always
-      # index 0; tools take 1..N) so the downstream cursor model stays simple.
+      # the wire are reassigned to dense content_block indices so the
+      # downstream cursor model stays simple:
+      #   - text-then-tools: text=0, tools=1..N
+      #   - tools-only:      tools=0..N (no phantom empty text block)
       class StreamState
         def initialize(&block)
           @emit            = block
@@ -215,7 +240,7 @@ module Llm
           @started         = false
           @tool_slots      = {}     # wire tool_index -> content_block index
           @tool_block_open = {}     # content_block index -> true while open
-          @next_block      = 1
+          @next_block      = 0      # bumped to 1 when (if) a text block opens
           @finish_reason   = nil
           @usage           = nil
         end
@@ -271,8 +296,11 @@ module Llm
 
               delta = choice["delta"] || {}
 
-              start_text_block if delta["role"] == "assistant" && !@text_started
-
+              # Note: we deliberately do NOT open a text block just because
+              # delta["role"] == "assistant" — that would emit a phantom empty
+              # text block at index 0 for tool-only responses, diverging from
+              # the Anthropic adapter. The guard inside the text-delta branch
+              # below handles the real "we got text" case.
               if (text = delta["content"]) && !text.empty?
                 start_text_block unless @text_started
                 emit(type: :text_delta, index: 0, text: text)
@@ -299,6 +327,9 @@ module Llm
 
             @text_started = true
             @text_open    = true
+            # Claim index 0 for text. If no text ever opens, @next_block stays
+            # at 0 and the first tool lands there instead.
+            @next_block   = 1 if @next_block.zero?
             emit(type: :content_block_start, index: 0, block: { "type" => "text", "text" => "" })
           end
 

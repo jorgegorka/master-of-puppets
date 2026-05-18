@@ -197,5 +197,78 @@ module Llm
       stub_request(:post, "https://api.openai.com/v1/chat/completions").to_timeout
       assert_raises(Llm::PingFailed) { @adapter.ping }
     end
+
+    test "raises Llm::Error when buffer grows past MAX_BUFFER_BYTES without a frame separator" do
+      # 5 MiB of data: payload with no \n\n terminator — must trip the soft cap.
+      big_chunk = "data: " + ("x" * (5 * 1024 * 1024)) + "\n"
+      stub_request(:post, "https://api.openai.com/v1/chat/completions")
+        .to_return(status: 200, body: big_chunk, headers: { "Content-Type" => "text/event-stream" })
+
+      err = assert_raises(Llm::Error) do
+        @adapter.stream(
+          messages: [ { role: "user", content: "hi" } ],
+          tools:    [],
+          model:    "gpt-4o"
+        ) { |_e| }
+      end
+      assert_match(/buffer overflow/, err.message)
+    end
+
+    test "tool-only response does not emit a phantom empty text block and tool lands at index 0" do
+      body = File.read(Rails.root.join("test/fixtures/files/openai_stream_tool_only.sse"))
+      stub_request(:post, "https://api.openai.com/v1/chat/completions")
+        .to_return(status: 200, body: body, headers: { "Content-Type" => "text/event-stream" })
+
+      received = []
+      @adapter.stream(
+        messages: [ { role: "user", content: [ { "type" => "text", "text" => "read it" } ] } ],
+        tools:    [ { name: "read_file", description: "Read a file",
+                      input_schema: { type: "object", properties: { path: { type: "string" } } } } ],
+        model:    "gpt-4o"
+      ) { |event| received << event }
+
+      text_starts = received.select do |e|
+        e[:type] == :content_block_start && e[:block]["type"] == "text"
+      end
+      assert_empty text_starts, "expected no text content_block_start for tool-only response"
+
+      assert_empty received.select { _1[:type] == :text_delta },
+                   "expected no text_delta events for tool-only response"
+
+      tool_start = received.find do |e|
+        e[:type] == :content_block_start && e[:block]["type"] == "tool_use"
+      end
+      assert tool_start, "expected a tool_use content_block_start event"
+      assert_equal 0, tool_start[:index], "tool_use should land at dense index 0 when no text precedes"
+      assert_equal "call_only", tool_start[:block]["id"]
+
+      tool_stops = received.select { _1[:type] == :content_block_stop && _1[:index] == 0 }
+      assert tool_stops.any?, "expected a content_block_stop at index 0 for the tool block"
+    end
+
+    test "handles \\r\\n SSE line endings" do
+      body = [
+        %(data: {"id":"chatcmpl-crlf","model":"gpt-4o","choices":[{"index":0,"delta":{"role":"assistant","content":""}}]}),
+        %(data: {"choices":[{"index":0,"delta":{"content":"hi"}}]}),
+        %(data: {"choices":[{"index":0,"finish_reason":"stop","delta":{}}]}),
+        %(data: {"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}),
+        "data: [DONE]"
+      ].map { |l| l + "\r\n\r\n" }.join
+
+      stub_request(:post, "https://api.openai.com/v1/chat/completions")
+        .to_return(status: 200, body: body, headers: { "Content-Type" => "text/event-stream" })
+
+      received = []
+      usage = @adapter.stream(
+        messages: [ { role: "user", content: "x" } ],
+        tools:    [],
+        model:    "gpt-4o"
+      ) { |e| received << e }
+
+      assert_includes received.map { _1[:type] }, :text_delta
+      assert_equal "hi", received.find { _1[:type] == :text_delta }[:text]
+      assert_equal 1, usage[:prompt_tokens]
+      assert_equal 1, usage[:completion_tokens]
+    end
   end
 end
