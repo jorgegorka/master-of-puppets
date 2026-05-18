@@ -41,12 +41,14 @@ module Api
 
         # Extracts the "<prefix>.<secret>" payload from the Authorization
         # header. Returns nil for missing or malformed (non-Bearer) values so
-        # the caller can render a 401.
+        # the caller can render a 401. Matches Rails' own TOKEN_REGEX:
+        # case-insensitive scheme + any whitespace separator, so
+        # "bearer abc.def" and "Bearer\tabc.def" both parse.
         def bearer_token_from_header
           header = request.authorization.to_s
-          return nil unless header.start_with?("Bearer ")
+          return nil unless header =~ /\ABearer\s+(.+)\z/i
 
-          header.split(" ", 2).last.to_s.strip.presence
+          Regexp.last_match(1).strip.presence
         end
 
         # Renders an OpenAI-compatible error envelope. Reused by every /v1/*

@@ -24,11 +24,21 @@ class ApiToken < ApplicationRecord
     record&.authenticate_token(secret) || nil
   end
 
+  # How frequently authenticate_used! is allowed to write the last_used_at /
+  # :used Event pair. A busy chat API would otherwise emit thousands of rows
+  # per token per day; we coalesce within this window.
+  USED_EVENT_THROTTLE = 5.minutes
+
   # Records a "used" event and bumps last_used_at without touching updated_at
   # or running validations/callbacks — called from Api::V1::BaseController on
-  # successful bearer-token auth.
+  # successful bearer-token auth. Throttled so we only write once per
+  # USED_EVENT_THROTTLE window (no-op when called more frequently).
   def authenticate_used!
-    update_column(:last_used_at, Time.current)
+    now      = Time.current
+    was_used = last_used_at
+    return if was_used && now - was_used < USED_EVENT_THROTTLE
+
+    update_column(:last_used_at, now)
     track_event :used
   end
 end

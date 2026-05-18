@@ -69,9 +69,22 @@ class Api::V1::BaseControllerTest < ActionDispatch::IntegrationTest
 
   test "successful auth records a used event" do
     record, raw = issue_api_token!(user: users(:one), name: "CI")
+    record.update_column(:last_used_at, nil)
     assert_difference -> { record.events.where(action: "api_token_used").count }, +1 do
       get "/api/v1/ping", headers: bearer_headers(raw)
     end
+    assert_response :success
+  end
+
+  test "accepts lowercase bearer scheme" do
+    _record, raw = issue_api_token!(user: users(:one), name: "CI")
+    get "/api/v1/ping", headers: { "Authorization" => "bearer #{raw}" }
+    assert_response :success
+  end
+
+  test "accepts tab whitespace between scheme and token" do
+    _record, raw = issue_api_token!(user: users(:one), name: "CI")
+    get "/api/v1/ping", headers: { "Authorization" => "Bearer\t#{raw}" }
     assert_response :success
   end
 end

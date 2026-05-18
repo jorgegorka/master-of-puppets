@@ -21,4 +21,29 @@ class ApiTokenTest < ActiveSupport::TestCase
     token = ApiToken.create!(name: "cli", prefix: "abc12345", token: "x" * 32)
     assert_equal users(:one), token.user
   end
+
+  test "authenticate_used! bumps last_used_at on first call" do
+    token = ApiToken.create_with_secret!(user: users(:one), name: "x").first
+    token.update_column(:last_used_at, nil)
+    assert_difference -> { Event.where(action: "api_token_used").count }, 1 do
+      token.authenticate_used!
+    end
+    assert_not_nil token.reload.last_used_at
+  end
+
+  test "authenticate_used! is throttled within the window" do
+    token = ApiToken.create_with_secret!(user: users(:one), name: "x").first
+    token.update_column(:last_used_at, 1.minute.ago)
+    assert_no_difference -> { Event.where(action: "api_token_used").count } do
+      token.authenticate_used!
+    end
+  end
+
+  test "authenticate_used! re-bumps after throttle window" do
+    token = ApiToken.create_with_secret!(user: users(:one), name: "x").first
+    token.update_column(:last_used_at, (ApiToken::USED_EVENT_THROTTLE + 1.minute).ago)
+    assert_difference -> { Event.where(action: "api_token_used").count }, 1 do
+      token.authenticate_used!
+    end
+  end
 end
