@@ -94,9 +94,18 @@ module Llm
 
     private
       # Faraday doesn't raise on 4xx/5xx by default — keep parity with the
-      # OpenAI adapter and map non-2xx to our own error hierarchy.
+      # OpenAI adapter and map non-2xx to our own error hierarchy. While a
+      # local Ollama instance won't return 429, Phase 7's openai-compatible
+      # scope means callers may route through a hosted/proxied Ollama
+      # gateway that *does* enforce rate limits — honor Retry-After there.
       def raise_for_status!(response)
         return if response.success?
+
+        if response.status == 429
+          retry_after = response.headers["retry-after"].to_i
+          retry_after = 30 if retry_after.zero?
+          raise Llm::RateLimited.new(retry_after: retry_after, message: "rate limited")
+        end
 
         raise Llm::Error, "Ollama HTTP #{response.status}: #{response.body.to_s[0, 200]}"
       end
@@ -318,8 +327,12 @@ module Llm
               name      = fn["name"]
               next unless name
 
-              # Ollama doesn't reliably provide a tool_call id; synthesize one
-              # so Message::Streamable can track the ToolCall row.
+              # The id is opaque to Ollama (its wire format never carries
+              # tool_call_ids — see to_ollama_messages, which strips them on
+              # the way out) and is consumed only internally: Message::Streamable
+              # stores it on tool_calls.provider_tool_id to correlate
+              # tool_use ↔ tool_result. Any per-stream-unique value is
+              # sufficient, so we synthesize one when Ollama doesn't supply it.
               id        = tc["id"] || "ollama_tc_#{SecureRandom.hex(4)}"
               arguments = fn["arguments"]
               json_args = arguments.is_a?(String) ? arguments : JSON.generate(arguments || {})

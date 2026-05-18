@@ -161,6 +161,40 @@ module Llm
       end
     end
 
+    test "stream raises Llm::RateLimited on 429 with Retry-After" do
+      stub_request(:post, "http://localhost:11434/api/chat")
+        .to_return(status: 429, headers: { "Retry-After" => "7" })
+
+      err = assert_raises(Llm::RateLimited) do
+        @adapter.stream(messages: [ { role: "user", content: "x" } ], tools: [], model: "llama3") { |_e| }
+      end
+      assert_equal 7, err.retry_after
+    end
+
+    test "stream raises Llm::RateLimited with default retry_after when header missing" do
+      stub_request(:post, "http://localhost:11434/api/chat").to_return(status: 429)
+
+      err = assert_raises(Llm::RateLimited) do
+        @adapter.stream(messages: [ { role: "user", content: "x" } ], tools: [], model: "llama3") { |_e| }
+      end
+      assert_equal 30, err.retry_after
+    end
+
+    test "handles NDJSON stream without trailing newline" do
+      body = File.read(Rails.root.join("test/fixtures/files/ollama_stream.ndjson")).chomp
+      refute body.end_with?("\n"), "fixture must be chomped for this test to be meaningful"
+
+      stub_request(:post, "http://localhost:11434/api/chat")
+        .to_return(status: 200, body: body, headers: { "Content-Type" => "application/x-ndjson" })
+
+      received = []
+      usage = @adapter.stream(messages: [ { role: "user", content: "hi" } ], tools: [], model: "llama3") { |e| received << e }
+      types = received.map { _1[:type] }
+      assert_includes types, :message_stop
+      assert_operator usage[:prompt_tokens], :>, 0
+      assert_operator usage[:completion_tokens], :>, 0
+    end
+
     test "raises Llm::Error when buffer grows past MAX_BUFFER_BYTES without a newline" do
       # 5 MiB of data with no \n terminator — must trip the soft cap.
       big_chunk = "x" * (5 * 1024 * 1024)
