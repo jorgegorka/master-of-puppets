@@ -59,13 +59,23 @@ module OpenaiCompat
       assert_equal "Hi there", frame[:data][:text]
     end
 
-    test "message_stop emits response.completed with full text + usage" do
+    # `:message_stop` is intentionally NOT translated — the controller calls
+    # `completed_frame` directly AFTER `advance!` returns so usage is read
+    # post-`finalize!`. See translator's `translate` docstring.
+    test "message_stop returns no frames (controller emits the terminal frame instead)" do
+      ctx = ResponsesTranslator::Context.new
+      ResponsesTranslator.translate({ type: :message_start, model: "gpt-4o" }, ctx)
+      frames = ResponsesTranslator.translate({ type: :message_stop, finish_reason: "end_turn" }, ctx)
+
+      assert_equal [], frames
+    end
+
+    test "completed_frame builds response.completed with full text + usage" do
       ctx = ResponsesTranslator::Context.new
       ResponsesTranslator.translate({ type: :message_start, model: "gpt-4o" }, ctx)
       ResponsesTranslator.translate({ type: :text_delta, index: 0, text: "Hi" }, ctx)
-      frames = ResponsesTranslator.translate({ type: :message_stop, finish_reason: "end_turn" }, ctx)
+      frame = ResponsesTranslator.completed_frame(ctx)
 
-      frame = frames.first
       assert_equal "response.completed", frame[:event]
       response = frame[:data][:response]
       assert_equal "completed", response[:status]
@@ -78,7 +88,7 @@ module OpenaiCompat
       assert_equal 0, response[:usage][:total_tokens]
     end
 
-    test "message_stop usage pulls token counts off the assistant message" do
+    test "completed_frame usage pulls token counts off the assistant message" do
       asst = Struct.new(:prompt_tokens, :completion_tokens) do
         def reload
           self
@@ -86,9 +96,9 @@ module OpenaiCompat
       end.new(11, 4)
       ctx = ResponsesTranslator::Context.new(assistant_message: asst)
       ResponsesTranslator.translate({ type: :message_start, model: "gpt-4o" }, ctx)
-      frames = ResponsesTranslator.translate({ type: :message_stop }, ctx)
+      frame = ResponsesTranslator.completed_frame(ctx)
 
-      usage = frames.first[:data][:response][:usage]
+      usage = frame[:data][:response][:usage]
       assert_equal 11, usage[:input_tokens]
       assert_equal 4,  usage[:output_tokens]
       assert_equal 15, usage[:total_tokens]

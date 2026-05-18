@@ -24,6 +24,27 @@ class Api::V1::ResponsesControllerTest < ActionDispatch::IntegrationTest
     assert_sse_event response.body, type: "response.completed",          contains: "Hello world"
   end
 
+  # Regression: the terminal frame must ship real token counts. The translator
+  # used to emit `response.completed` on `:message_stop` — fired inside the
+  # stream loop, BEFORE `finalize!` writes usage to the DB — so the frame
+  # always carried zeros. The controller now emits it after `advance!` returns.
+  test "streamed response.completed frame ships non-zero usage" do
+    LlmStubs.with_stubbed_llm(LlmStubs::StubAdapter.new(text: "Hello")) do
+      post "/v1/responses",
+        params:  { model: "gpt-4o", input: "Hi", stream: true }.to_json,
+        headers: bearer_headers(@raw_token, "Content-Type" => "application/json")
+    end
+
+    frames    = parse_sse(response.body)
+    completed = frames.find { |f| f[:event] == "response.completed" }
+    assert completed, "response.completed frame must be present"
+
+    usage = completed[:data].dig("response", "usage")
+    assert_operator usage["total_tokens"],  :>, 0, "completed frame must carry real usage, not zeros"
+    assert_operator usage["input_tokens"],  :>, 0
+    assert_operator usage["output_tokens"], :>, 0
+  end
+
   test "stream:false returns a single JSON envelope with assistant output + usage" do
     LlmStubs.with_stubbed_llm(LlmStubs::StubAdapter.new(text: "Hello")) do
       post "/v1/responses",

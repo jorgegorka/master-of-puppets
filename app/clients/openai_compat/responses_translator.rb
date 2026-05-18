@@ -25,13 +25,19 @@ module OpenaiCompat
     # Returns `[]` for unhandled event types so the caller can `.each` blindly.
     # NEVER raises — translation failures should fall through rather than
     # killing the HTTP stream.
+    #
+    # `:message_stop` is intentionally NOT translated here. The terminal
+    # `response.completed` frame ships token usage, but `finalize!` only
+    # writes usage to the DB AFTER `advance!`'s stream loop has exited —
+    # emitting from inside the loop would always read pre-write zeros. The
+    # controller calls `completed_frame(ctx)` directly after `advance!`
+    # returns, by which time the assistant message has its real token counts.
     def translate(event, ctx)
       case event[:type]
       when :message_start       then [ created_frame(event, ctx) ]
       when :content_block_start then content_block_added_frames(event)
       when :text_delta          then [ output_text_delta_frame(event, ctx) ]
       when :content_block_stop  then [ output_text_done_frame(ctx) ]
-      when :message_stop        then [ completed_frame(ctx) ]
       else []
       end
     end
@@ -103,6 +109,11 @@ module OpenaiCompat
       }
     end
 
+    # PUBLIC — called by `Api::V1::ResponsesController#stream_sse` AFTER
+    # `advance!` returns (and `finalize!` has written `prompt_tokens` /
+    # `completion_tokens` to the DB). `usage_for` reloads the assistant
+    # message so the frame ships real token counts, not the pre-write zeros
+    # any mid-loop emission would observe.
     def completed_frame(ctx)
       {
         event: "response.completed",

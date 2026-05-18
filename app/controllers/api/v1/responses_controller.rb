@@ -16,6 +16,10 @@ module Api
     # The chat/message records persist in either case; the SSE mode just
     # multiplexes the existing streaming loop onto the open HTTP socket.
     class ResponsesController < BaseController
+      # Each /v1/responses stream pins one Puma thread for the full duration
+      # of the LLM turn. With RAILS_MAX_THREADS=3, three concurrent streamers
+      # saturate the pool. Bump to a higher thread count (Task 7.14 deploy.yml)
+      # before promoting to production.
       include ActionController::Live
 
       def create
@@ -54,6 +58,12 @@ module Api
           writer = ->(event) { write_sse_frames(ctx, event) }
 
           assistant.advance!(sse_writer: writer)
+
+          # `finalize!` has now persisted `prompt_tokens` / `completion_tokens`
+          # on the assistant message. Emit the terminal frame here — NOT from
+          # inside the translator's `:message_stop` arm, which fires mid-loop
+          # (before `finalize!` writes) and would always ship zero tokens.
+          write_completed_frame(ctx)
         ensure
           response.stream.close
         end
@@ -63,9 +73,20 @@ module Api
         # up to the `ensure` block in `stream_sse`.
         def write_sse_frames(ctx, event)
           OpenaiCompat::ResponsesTranslator.translate(event, ctx).each do |frame|
-            response.stream.write("event: #{frame[:event]}\n")
-            response.stream.write("data: #{JSON.generate(frame[:data])}\n\n")
+            write_frame(frame)
           end
+        end
+
+        # Terminal frame. Emitted from the controller (not the translator)
+        # so it runs after `advance!` returns — by which time `finalize!`
+        # has persisted real token counts to the assistant message.
+        def write_completed_frame(ctx)
+          write_frame(OpenaiCompat::ResponsesTranslator.completed_frame(ctx))
+        end
+
+        def write_frame(frame)
+          response.stream.write("event: #{frame[:event]}\n")
+          response.stream.write("data: #{JSON.generate(frame[:data])}\n\n")
         end
 
         # Non-streaming JSON envelope: mirror the `response.completed` SSE
