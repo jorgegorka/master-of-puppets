@@ -27,33 +27,42 @@ module OpenaiCompat
 
     # Returns [chat_session, assistant_message] — both persisted.
     # Raises InvalidRequestError if the request body is malformed.
+    #
+    # Wrapped in a transaction so a mid-sequence create! failure leaves no
+    # orphan ChatSession or Messages. This adapter is the public entry point
+    # for externally-driven /v1/responses calls — partial failures must be
+    # invisible to the caller.
     def to_internal(params, user:)
       model    = coerce_model!(params)
       provider = infer_provider(model)
       input    = coerce_input!(params)
 
-      chat_session = ChatSession.create!(
-        user:           user,
-        title:          synthesized_title(input),
-        model:          model,
-        provider:       provider,
-        last_active_at: Time.current
-      )
-
-      maybe_create_system_message(chat_session, params, model:, provider:)
-      build_input_messages(chat_session, input, model:, provider:)
-
       if params[:tools].present? || params["tools"].present?
         Rails.logger.warn("[OpenaiCompat::ResponsesAdapter] request `tools` ignored — Phase 7 uses internal+MCP+skill tools only")
       end
 
-      assistant = chat_session.messages.create!(
-        role:           :assistant,
-        status:         :pending,
-        content_blocks: [],
-        model:          model,
-        provider:       provider
-      )
+      chat_session = nil
+      assistant    = nil
+      ChatSession.transaction do
+        chat_session = ChatSession.create!(
+          user:           user,
+          title:          synthesized_title(input),
+          model:          model,
+          provider:       provider,
+          last_active_at: Time.current
+        )
+
+        maybe_create_system_message(chat_session, params, model:, provider:)
+        build_input_messages(chat_session, input, model:, provider:)
+
+        assistant = chat_session.messages.create!(
+          role:           :assistant,
+          status:         :pending,
+          content_blocks: [],
+          model:          model,
+          provider:       provider
+        )
+      end
 
       [ chat_session, assistant ]
     end
@@ -136,7 +145,10 @@ module OpenaiCompat
           next unless item.is_a?(Hash) && message_item?(item)
 
           role = (item["role"] || item[:role]).to_s
-          next unless %w[user assistant system].include?(role)
+          # System-role items in the input array are silently skipped —
+          # `instructions` is the canonical source of the system message.
+          # Accepting both here would produce duplicate system messages.
+          next unless %w[user assistant].include?(role)
 
           text = collect_text(item["content"] || item[:content])
           create_message(chat_session, role: role.to_sym, text: text, model:, provider:)
