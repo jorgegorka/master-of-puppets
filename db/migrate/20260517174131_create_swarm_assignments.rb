@@ -6,9 +6,8 @@ class CreateSwarmAssignments < ActiveRecord::Migration[8.1]
       t.text    :task,             null: false
       t.text    :rationale
       t.json    :depends_on,       default: [],   null: false
+      # state: pending=0, dispatched=1, running=2, completed=3, failed=4, blocked=5, cancelled=6
       t.integer :state,            default: 0,    null: false
-                # pending=0, dispatched=1, running=2, completed=3,
-                # failed=4, blocked=5, cancelled=6
       t.boolean :review_required,  default: false, null: false
       t.string  :tmux_session_name             # set when dispatched
       t.text    :block_reason

@@ -50,4 +50,15 @@ class SwarmAssignmentTest < ActiveSupport::TestCase
     )
     assert_equal "Ship the feature", a.task
   end
+
+  test "preserves intentional double spaces when no sentinel is present" do
+    # Without a sentinel match the callback must be a no-op — collapsing
+    # whitespace on every save would silently mangle user-authored tasks.
+    a = SwarmAssignment.create!(
+      swarm_mission: swarm_missions(:alpha),
+      agent_profile: agent_profiles(:backend),
+      task: "Build the model.  Use Y."
+    )
+    assert_equal "Build the model.  Use Y.", a.task
+  end
 end

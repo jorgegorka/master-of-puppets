@@ -41,6 +41,7 @@ class SwarmAssignment < ApplicationRecord
   private
     def strip_checkpoint_sentinels
       return if task.blank?
+      return unless task.match?(CHECKPOINT_SENTINELS_RE)
       self.task = task.gsub(CHECKPOINT_SENTINELS_RE, "").squeeze(" ").strip
     end
 end

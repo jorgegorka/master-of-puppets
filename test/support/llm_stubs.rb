@@ -39,9 +39,9 @@ module LlmStubs
   # test malformed input).
   def with_decomposition(plan, &block)
     text = case plan
-           when String then plan
-           else "```json\n#{plan.to_json}\n```"
-           end
+    when String then plan
+    else "```json\n#{plan.to_json}\n```"
+    end
     with_stubbed_llm(StubAdapter.new(text: text), &block)
   end
 

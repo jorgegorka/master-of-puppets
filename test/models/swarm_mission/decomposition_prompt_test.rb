@@ -37,4 +37,17 @@ class SwarmMission::DecompositionPromptTest < ActiveSupport::TestCase
     assert_operator rendered.bytesize, :<=, SwarmMission::DecompositionPrompt::MAX_PROMPT_BYTES
     assert_match(/truncated to fit prompt budget/, rendered)
   end
+
+  test "oversized multi-byte goals truncate on UTF-8 boundaries (no mojibake)" do
+    # "日本語" is 3 chars × 3 bytes = 9 bytes. Repeated past MAX_PROMPT_BYTES
+    # to force a truncation that would land mid-codepoint under naive
+    # byteslice() — `truncate_bytes` must respect UTF-8 boundaries instead.
+    huge   = SwarmMission.new(title: "X", goal: "日本語" * 8_000)
+    prompt = SwarmMission::DecompositionPrompt.new(mission: huge, profiles: [], user: users(:one))
+
+    rendered = prompt.to_s
+    assert_operator rendered.bytesize, :<=, SwarmMission::DecompositionPrompt::MAX_PROMPT_BYTES
+    assert rendered.valid_encoding?, "truncated prompt must remain valid UTF-8"
+    assert_match(/truncated to fit prompt budget/, rendered)
+  end
 end

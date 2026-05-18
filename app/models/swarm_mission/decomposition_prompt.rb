@@ -16,8 +16,6 @@ class SwarmMission::DecompositionPrompt
   def to_s
     rendered = ERB.new(TEMPLATE_PATH.read, trim_mode: "-").result(binding)
     return rendered if rendered.bytesize <= MAX_PROMPT_BYTES
-
-    budget = MAX_PROMPT_BYTES - TRUNCATION_MARKER.bytesize
-    rendered.byteslice(0, budget).to_s + TRUNCATION_MARKER
+    rendered.truncate_bytes(MAX_PROMPT_BYTES, omission: TRUNCATION_MARKER)
   end
 end

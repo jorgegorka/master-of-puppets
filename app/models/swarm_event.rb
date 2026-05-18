@@ -25,6 +25,7 @@ class SwarmEvent < ApplicationRecord
   def self.prune!
     cutoff       = RETENTION_DAYS.days.ago
     resolved_ids = SwarmMission.where(state: %i[complete cancelled]).select(:id)
+    # Single DELETE — atomic at the statement level, no transaction needed.
     where("occurred_at < ?", cutoff).where(swarm_mission_id: resolved_ids).delete_all
   end
 end
