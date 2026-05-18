@@ -26,4 +26,48 @@ class SwarmMissionsControllerTest < ActionDispatch::IntegrationTest
     mission = SwarmMission.create!(user: users(:two), created_by: users(:two), title: "X", goal: "Y")
     assert_404_for_cross_tenant_show swarm_mission_path(mission)
   end
+
+  test "update returns 404 for missions owned by another user" do
+    foreign = SwarmMission.create!(user: users(:two), created_by: users(:two),
+                                   title: "X", goal: "Y")
+    patch swarm_mission_path(foreign), params: { swarm_mission: { mode: "manual" } }
+    assert_response :not_found
+    assert_equal "auto", foreign.reload.mode, "foreign mission state must not change"
+  end
+
+  test "destroy returns 404 for missions owned by another user" do
+    foreign = SwarmMission.create!(user: users(:two), created_by: users(:two),
+                                   title: "X", goal: "Y")
+    delete swarm_mission_path(foreign)
+    assert_response :not_found
+    assert SwarmMission.exists?(foreign.id), "foreign mission must not be destroyed"
+  end
+
+  test "assignments#update returns 404 for foreign mission" do
+    foreign = SwarmMission.create!(user: users(:two), created_by: users(:two),
+                                   title: "X", goal: "Y")
+    foreign_asg = SwarmAssignment.create!(swarm_mission: foreign,
+                                          agent_profile: agent_profiles(:backend),
+                                          task: "Foreign task")
+    patch swarm_mission_assignment_path(foreign, foreign_asg),
+          params: { state: "cancelled" }
+    assert_response :not_found
+    assert_equal "pending", foreign_asg.reload.state, "foreign assignment must not change"
+  end
+
+  test "cancellations#create returns 404 for foreign mission" do
+    foreign = SwarmMission.create!(user: users(:two), created_by: users(:two),
+                                   title: "X", goal: "Y", state: :executing)
+    post swarm_mission_cancellation_path(foreign), params: { reason: "stop" }
+    assert_response :not_found
+    refute_predicate foreign.reload, :cancelled?, "foreign mission must not be cancelled"
+  end
+
+  test "starts#create returns 404 for foreign mission" do
+    foreign = SwarmMission.create!(user: users(:two), created_by: users(:two),
+                                   title: "X", goal: "Y", state: :dispatching)
+    post swarm_mission_start_path(foreign)
+    assert_response :not_found
+    assert_equal "dispatching", foreign.reload.state, "foreign mission must not be dispatched"
+  end
 end
