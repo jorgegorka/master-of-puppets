@@ -9,3 +9,9 @@ openai:
   base_url: https://api.openai.com
   default_model: gpt-4o
   enabled: false
+
+ollama:
+  provider: ollama
+  base_url: http://localhost:11434
+  default_model: llama3
+  enabled: false

@@ -14,6 +14,11 @@ module Llm
       assert_kind_of Llm::OpenAi, adapter
     end
 
+    test "returns Ollama adapter for ollama provider" do
+      adapter = Llm::Client.for(provider: "ollama")
+      assert_kind_of Llm::Ollama, adapter
+    end
+
     test "raises for unknown provider" do
       ProviderConfig.create!(provider: "bogus", default_model: "x", base_url: "https://x")
       assert_raises(ArgumentError) { Llm::Client.for(provider: "bogus") }
