@@ -1,0 +1,77 @@
+// Master of Puppets service worker.
+//
+// Cache strategy: cache the offline shell (root page + static assets);
+// pass through /v1/* (bearer-authenticated API) and any request carrying an
+// Authorization header.
+//
+// H9 hardening: NEVER cache bearer-tokenized API requests — they're tied to
+// per-token rate limits and would leak responses across users if cached.
+// H7 hardening: cache name carries a deploy fingerprint so cached entries
+// from previous deploys are evicted on activate.
+
+const CACHE_NAME = "mop-shell-<%= ENV.fetch("MOP_DEPLOY_FINGERPRINT") { "dev-#{Time.current.to_i}" } %>";
+
+const OFFLINE_ASSETS = [
+  "/",
+  "/icon.png",
+  "/icon.svg"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(OFFLINE_ASSETS))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+
+  const url = new URL(req.url);
+
+  // H9: NEVER cache bearer-tokenized requests.
+  if (req.headers.get("Authorization")) return;
+
+  // /v1/* is the API — let it always go to network, never cache.
+  if (url.pathname.startsWith("/v1/")) return;
+
+  // Skip Action Cable / SSE streams.
+  const accept = req.headers.get("Accept") || "";
+  if (accept.includes("text/event-stream")) return;
+
+  const isAsset = url.pathname.startsWith("/assets/") ||
+    /\.(png|svg|ico|css|js|woff2?)$/.test(url.pathname);
+
+  if (isAsset) {
+    // Cache-first for static assets.
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        });
+      })
+    );
+  } else {
+    // Network-first for HTML; fall back to cached shell when offline.
+    event.respondWith(
+      fetch(req).catch(() => caches.match(req).then((hit) => hit || caches.match("/")))
+    );
+  }
+});
