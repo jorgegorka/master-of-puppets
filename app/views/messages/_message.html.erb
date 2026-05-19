@@ -7,4 +7,13 @@
   <% if message.streaming? %>
     <span class="txt-subtle txt-x-small">streaming…</span>
   <% end %>
+  <% if message.assistant? && message.completed? %>
+    <footer class="message-actions flex gap-half align-center pad-block-half">
+      <%= button_to "Fork from here",
+                    chat_session_forks_path(message.chat_session, message_id: message.id),
+                    method: :post,
+                    data: { turbo_confirm: "Fork this conversation from this message?" },
+                    class: "txt-subtle txt-x-small" %>
+    </footer>
+  <% end %>
 </article>
