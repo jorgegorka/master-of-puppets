@@ -52,9 +52,14 @@ if rack_attack_enabled
   Rack::Attack.throttle("api/v1", limit: Rack::Attack::API_V1_LIMIT, period: 1.minute) do |req|
     next nil unless req.path.start_with?("/v1/")
 
+    # Phase 7 Task 7.9 follow-up: share regex with Api::V1::BaseController
+    # so the throttle's key extraction and the controller's auth check stay
+    # in lockstep. The constant is referenced inside the per-request block,
+    # so autoload triggers on first /v1/* hit (dev) and is pre-loaded under
+    # eager_load (production / test).
     header = req.env["HTTP_AUTHORIZATION"].to_s
-    if header =~ /\ABearer\s+(\S+)\z/i
-      raw    = Regexp.last_match(1)
+    if (m = header.match(Api::V1::BaseController::BEARER_REGEX))
+      raw    = m[1].strip
       prefix = raw.split(".", 2).first
       prefix.present? ? "v1:#{prefix}" : "v1:ip:#{req.ip}"
     else

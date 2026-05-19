@@ -6,6 +6,13 @@ module Api
     # `Authorization: Bearer <prefix>.<secret>` and we look the token up via
     # ApiToken.authenticate. On failure we return OpenAI-shaped JSON errors.
     class BaseController < ActionController::API
+      # Shared with config/initializers/rack_attack.rb so the API throttle's
+      # token-prefix key extraction and this controller's auth check stay in
+      # lockstep — if one ever loosens or tightens what it accepts, the other
+      # follows automatically. Case-insensitive scheme + any whitespace
+      # separator, matching Rails' own TOKEN_REGEX shape.
+      BEARER_REGEX = /\ABearer\s+(.+)\z/i
+
       before_action :authenticate_with_api_token!
 
       private
@@ -41,14 +48,13 @@ module Api
 
         # Extracts the "<prefix>.<secret>" payload from the Authorization
         # header. Returns nil for missing or malformed (non-Bearer) values so
-        # the caller can render a 401. Matches Rails' own TOKEN_REGEX:
-        # case-insensitive scheme + any whitespace separator, so
-        # "bearer abc.def" and "Bearer\tabc.def" both parse.
+        # the caller can render a 401. Uses BEARER_REGEX (shared with
+        # Rack::Attack) so "bearer abc.def" and "Bearer\tabc.def" both parse.
         def bearer_token_from_header
           header = request.authorization.to_s
-          return nil unless header =~ /\ABearer\s+(.+)\z/i
+          return nil unless (m = header.match(BEARER_REGEX))
 
-          Regexp.last_match(1).strip.presence
+          m[1].strip.presence
         end
 
         # Renders an OpenAI-compatible error envelope. Reused by every /v1/*
