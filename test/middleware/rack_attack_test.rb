@@ -88,4 +88,37 @@ class RackAttackTest < ActionDispatch::IntegrationTest
          headers: { "Authorization" => "Bearer #{raw2}", "Content-Type" => "application/json" }
     assert_not_equal 429, response.status, "T2's first request must not inherit T1's throttle"
   end
+
+  # Task 7.15 — path-branched 429 responder. Each branch carries a
+  # Retry-After header so OpenAI-compatible SDK clients (and browsers)
+  # know how long to back off.
+
+  test "/v1/* throttle returns OpenAI-shape JSON with Retry-After" do
+    _record, raw_token = ApiToken.create_with_secret!(user: @user, name: "CI")
+    headers = { "Authorization" => "Bearer #{raw_token}", "Content-Type" => "application/json" }
+
+    (Rack::Attack::API_V1_LIMIT + 1).times do |i|
+      post "/v1/responses", params: "{}", headers: headers
+      next unless i == Rack::Attack::API_V1_LIMIT
+
+      assert_equal 429, response.status
+      assert_equal "application/json", response.media_type
+      json = JSON.parse(response.body)
+      assert_equal "rate_limit_error", json.dig("error", "type")
+      assert_equal "rate_limited",     json.dig("error", "code")
+      assert response.headers["Retry-After"].present?, "expected Retry-After header on /v1/* 429"
+    end
+  end
+
+  test "/session throttle returns HTML 429 with Retry-After" do
+    (Rack::Attack::SIGN_IN_LIMIT + 1).times do |i|
+      post session_path, params: { email: @user.email, password: "wrong" }
+      next unless i == Rack::Attack::SIGN_IN_LIMIT
+
+      assert_equal 429, response.status
+      assert_equal "text/html", response.media_type
+      assert_match(/Too many sign-in attempts/i, response.body)
+      assert response.headers["Retry-After"].present?, "expected Retry-After header on /session 429"
+    end
+  end
 end
