@@ -210,22 +210,74 @@ module OpenaiCompat
       assert_equal "Hello world", user_msg.content_blocks.first["text"]
     end
 
-    test "tool-role messages are preserved in history" do
-      chat, _ = ChatCompletionsAdapter.to_internal({
-        model: "gpt-4o",
-        messages: [
-          { role: "user",      content: "Run the thing" },
-          { role: "assistant", content: "Calling tool" },
-          { role: "tool",      content: "tool result text" }
-        ]
-      }, user: users(:one))
+    test "tool-role messages are dropped with a warning" do
+      out = capture_logger do
+        ChatCompletionsAdapter.to_internal({
+          model: "gpt-4o",
+          messages: [
+            { role: "system",    content: "You are helpful." },
+            { role: "user",      content: "Run the thing" },
+            { role: "assistant", content: "Calling tool" },
+            { role: "tool",      content: "tool result text" }
+          ]
+        }, user: users(:one))
+      end
 
-      roles = chat.messages
-                  .where.not(role: :assistant)
-                  .or(chat.messages.where(role: :assistant, status: :completed))
-                  .order(:created_at)
-                  .pluck(:role)
-      assert_includes roles, "tool"
+      chat = out[:result].first
+
+      assert_equal 1, chat.messages.where(role: :system).count
+      history = chat.messages
+                    .where(role: %i[user assistant])
+                    .where(status: :completed)
+                    .order(:created_at)
+                    .to_a
+      assert_equal %w[user assistant], history.map { |m| m.role.to_s }
+      assert_equal 0, chat.messages.where(role: :tool).count if Message.roles.key?("tool")
+      assert_match(/tool/i, out[:log])
+    end
+
+    test "assistant messages with tool_calls (no content) are skipped with warning" do
+      out = capture_logger do
+        ChatCompletionsAdapter.to_internal(
+          {
+            model: "gpt-4o",
+            messages: [
+              { role: "user",      content: "what's the weather?" },
+              { role: "assistant", content: nil, tool_calls: [ { id: "call_x", function: { name: "get_weather", arguments: "{}" } } ] },
+              { role: "tool",      tool_call_id: "call_x", content: "sunny" },
+              { role: "user",      content: "thanks!" }
+            ]
+          },
+          user: users(:one)
+        )
+      end
+
+      chat = out[:result].first
+      roles = chat.messages.order(:created_at).pluck(:role)
+      # original 2 user + the pending assistant; tool & assistant-w/-tool_calls skipped
+      assert_equal %w[user user assistant], roles
+      assert_match(/tool/i, out[:log])
+    end
+
+    test "assistant messages with tool_calls AND content keep the content, warn on dropped tool_calls" do
+      out = capture_logger do
+        ChatCompletionsAdapter.to_internal(
+          {
+            model: "gpt-4o",
+            messages: [
+              { role: "user",      content: "what's the weather?" },
+              { role: "assistant", content: "let me check", tool_calls: [ { id: "call_x", function: { name: "get_weather", arguments: "{}" } } ] }
+            ]
+          },
+          user: users(:one)
+        )
+      end
+
+      chat = out[:result].first
+      completed_assistants = chat.messages.where(role: :assistant, status: :completed).order(:created_at).to_a
+      assert_equal 1, completed_assistants.length
+      assert_equal "let me check", completed_assistants.first.content_blocks.first["text"]
+      assert_match(/tool/i, out[:log])
     end
 
     test "ignores request-supplied tools (logs a warning, does not raise)" do
@@ -284,6 +336,18 @@ module OpenaiCompat
       roles = chat.messages.where(status: :completed).pluck(:role)
       assert_includes roles, "user"
       assert_not_includes roles, "function"
+    end
+
+    private
+
+    def capture_logger
+      io  = StringIO.new
+      old = Rails.logger
+      Rails.logger = ActiveSupport::TaggedLogging.new(Logger.new(io))
+      result = yield
+      { log: io.string, result: result }
+    ensure
+      Rails.logger = old
     end
   end
 end

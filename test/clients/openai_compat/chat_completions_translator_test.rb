@@ -93,7 +93,11 @@ module OpenaiCompat
       assert_equal 15, usage[:usage][:total_tokens]
     end
 
-    test "completed_frames uses finish_reason: error when the assistant has an error_message" do
+    test "completed_frames emits finish_reason: stop even when the assistant has an error_message" do
+      # OpenAI's documented finish_reason set is `stop | length | tool_calls |
+      # content_filter | function_call` — no "error". Runtime errors surface
+      # via HTTP status + error envelope, not by inventing a non-spec
+      # finish_reason value on the SSE chunk.
       asst = Struct.new(:prompt_tokens, :completion_tokens, :error_message) do
         def reload
           self
@@ -102,7 +106,7 @@ module OpenaiCompat
       ctx = ChatCompletionsTranslator::Context.new(assistant_message: asst)
 
       finish, _usage = ChatCompletionsTranslator.completed_frames(ctx)
-      assert_equal "error", finish[:choices].first[:finish_reason]
+      assert_equal "stop", finish[:choices].first[:finish_reason]
     end
 
     test "completed_frames defaults to zero usage when assistant_message is nil" do

@@ -64,11 +64,14 @@ module OpenaiCompat
     # chunks: the terminal finish-reason chunk and the usage chunk. The wire
     # `data: [DONE]\n\n` sentinel is written by the controller afterwards.
     def completed_frames(ctx)
-      msg          = reload_assistant(ctx)
-      finish_reason = msg&.error_message.present? ? "error" : "stop"
+      msg = reload_assistant(ctx)
 
+      # OpenAI's documented finish_reason set is
+      # `stop | length | tool_calls | content_filter | function_call` — no
+      # "error". Runtime errors surface via the streamable rescue path / HTTP
+      # status, not by inventing a non-spec finish_reason.
       finish = base_chunk(ctx).merge(
-        choices: [ { index: 0, delta: {}, finish_reason: finish_reason } ]
+        choices: [ { index: 0, delta: {}, finish_reason: "stop" } ]
       )
       usage = base_chunk(ctx).merge(
         choices: [],
@@ -93,7 +96,7 @@ module OpenaiCompat
         choices: [ {
           index:         0,
           message:       { role: "assistant", content: text },
-          finish_reason: msg&.error_message.present? ? "error" : "stop"
+          finish_reason: "stop"
         } ],
         usage:   usage_payload(msg)
       }

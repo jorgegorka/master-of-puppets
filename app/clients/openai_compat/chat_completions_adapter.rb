@@ -16,7 +16,7 @@ module OpenaiCompat
     InvalidRequestError = Class.new(StandardError)
 
     TITLE_LIMIT       = 80
-    HISTORY_ROLES     = %w[user assistant tool].freeze
+    HISTORY_ROLES     = %w[user assistant].freeze
 
     module_function
 
@@ -159,9 +159,26 @@ module OpenaiCompat
     def build_history_messages(chat_session, history, model:, provider:)
       history.each do |m|
         role = (m[:role] || m["role"]).to_s
+
+        if role == "tool"
+          Rails.logger.warn("[OpenaiCompat::ChatCompletionsAdapter] role:tool history items dropped — tool-call replay lands in Phase 7.5")
+          next
+        end
+
         next unless HISTORY_ROLES.include?(role)
 
-        text = extract_text(m[:content] || m["content"])
+        text       = extract_text(m[:content] || m["content"])
+        tool_calls = m[:tool_calls] || m["tool_calls"]
+
+        if role == "assistant" && tool_calls.present?
+          if text.blank?
+            Rails.logger.warn("[OpenaiCompat::ChatCompletionsAdapter] assistant tool_calls history items dropped — tool-call replay lands in Phase 7.5")
+            next
+          else
+            Rails.logger.warn("[OpenaiCompat::ChatCompletionsAdapter] assistant tool_calls stripped from history — tool-call replay lands in Phase 7.5")
+          end
+        end
+
         chat_session.messages.create!(
           role:           role.to_sym,
           status:         :completed,
