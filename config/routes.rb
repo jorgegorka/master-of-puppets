@@ -95,5 +95,13 @@ Rails.application.routes.draw do
   # from web controllers (different base class, no CSRF, no session cookies).
   namespace :v1, module: "api/v1" do
     resource :responses, only: %i[create], controller: "responses"
+    # `/v1/chat/completions` — the legacy-but-dominant chat shape that
+    # Cursor, Continue, sgpt, and most langchain integrations target. We
+    # model it as `scope path: "chat"` + a singular `:completions` resource
+    # so the URL hits `POST /v1/chat/completions` (no `:id`), matching
+    # OpenAI's wire path exactly.
+    scope path: "chat" do
+      resource :completions, only: %i[create], controller: "chat_completions"
+    end
   end
 end

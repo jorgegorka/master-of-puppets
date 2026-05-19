@@ -13,15 +13,7 @@ module OpenaiCompat
   module ResponsesAdapter
     InvalidRequestError = Class.new(StandardError)
 
-    # Provider inference is best-effort. The mapping is intentionally
-    # narrow — we'd rather fall through to the safe default than mis-route
-    # a request to the wrong provider's API key.
-    OPENAI_PREFIXES    = %w[gpt- chatgpt- o1- o3- o4-].freeze
-    ANTHROPIC_PREFIXES = %w[claude-].freeze
-    OLLAMA_PREFIXES    = %w[llama mistral codellama qwen gemma phi].freeze
-
-    DEFAULT_PROVIDER = "openai".freeze
-    TITLE_LIMIT      = 80
+    TITLE_LIMIT = 80
 
     module_function
 
@@ -34,7 +26,7 @@ module OpenaiCompat
     # invisible to the caller.
     def to_internal(params, user:)
       model    = coerce_model!(params)
-      provider = infer_provider(model)
+      provider = ModelInference.infer_provider(model)
       input    = coerce_input!(params)
 
       if params[:tools].present? || params["tools"].present?
@@ -86,14 +78,6 @@ module OpenaiCompat
       else
         raise InvalidRequestError, "input must be a string or array of message items"
       end
-    end
-
-    def infer_provider(model)
-      return "openai"    if OPENAI_PREFIXES.any?    { |p| model.start_with?(p) }
-      return "anthropic" if ANTHROPIC_PREFIXES.any? { |p| model.start_with?(p) }
-      return "ollama"    if OLLAMA_PREFIXES.any?    { |p| model.start_with?(p) } || model.include?(":")
-
-      DEFAULT_PROVIDER
     end
 
     # --- title -----------------------------------------------------------

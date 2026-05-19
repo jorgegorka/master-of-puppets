@@ -15,6 +15,20 @@ module SseAssertions
     end
   end
 
+  # Variant for endpoints that emit chat-completions-style SSE: `data: <json>`
+  # only, no `event:` lines. The literal `data: [DONE]` sentinel is returned
+  # as `{ data: "[DONE]" }` so test code can assert on it.
+  def parse_sse_data_only(body)
+    body.to_s.split("\n\n").reject(&:empty?).filter_map do |frame|
+      data = frame[/^data:\s*(.+)$/m, 1]
+      next nil if data.nil?
+      stripped = data.strip
+      next { data: "[DONE]" } if stripped == "[DONE]"
+
+      { data: JSON.parse(stripped) }
+    end
+  end
+
   # Assert that the body contains at least one SSE frame with the named
   # event type. `contains:` (optional) further requires the frame's JSON
   # serialization to include the given substring — handy for asserting that
