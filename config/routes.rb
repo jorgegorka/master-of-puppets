@@ -15,6 +15,7 @@ Rails.application.routes.draw do
       resources :forks,    only: %i[create]
       resource  :archive,  only: %i[create destroy]
       resource  :pin,      only: %i[create destroy]
+      resource  :export,   only: %i[show]
     end
   end
 

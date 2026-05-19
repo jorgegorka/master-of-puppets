@@ -5,7 +5,11 @@
 <section data-controller="chat" data-chat-chat-session-id-value="<%= @chat_session.id %>" class="pad max-width center">
   <header class="flex justify-between align-center">
     <h1><%= @chat_session.title %></h1>
-    <span class="txt-subtle txt-x-small"><%= @chat_session.model %></span>
+    <span class="flex gap align-center">
+      <%= link_to "Export (.md)",   chat_session_export_path(@chat_session, format: :md),   class: "txt-subtle txt-x-small" %>
+      <%= link_to "Export (.json)", chat_session_export_path(@chat_session, format: :json), class: "txt-subtle txt-x-small" %>
+      <span class="txt-subtle txt-x-small"><%= @chat_session.model %></span>
+    </span>
   </header>
 
   <div id="<%= dom_id(@chat_session, :messages) %>" class="messages flex flex-column gap">
