@@ -56,4 +56,14 @@ end
 
 class ActionDispatch::IntegrationTest
   include ControllerSignInHelpers
+
+  # Rack::Attack persists throttle counters in its own cache store
+  # (MemoryStore in test — see config/initializers/rack_attack.rb).
+  # The store is process-global, so without an explicit reset prior
+  # integration tests would bleed counters into the next ones (e.g. a
+  # sign-in test could 429 on its first POST because an earlier test
+  # already pushed the IP over the limit).
+  setup do
+    Rack::Attack.cache.store.clear if defined?(Rack::Attack) && Rack::Attack.enabled
+  end
 end
