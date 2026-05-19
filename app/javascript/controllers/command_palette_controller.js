@@ -1,0 +1,177 @@
+import { Controller } from "@hotwired/stimulus"
+
+// Hand-rolled Cmd-K / Ctrl-K command palette. Searches across chats,
+// memory, skills, jobs, and missions via a JSON endpoint and renders the
+// grouped results into the modal.
+//
+// H8 hardening: results are rendered with document.createElement +
+// textContent ONLY. NEVER use innerHTML here — chat / memory titles are
+// user-controlled and would XSS through the palette.
+const KIND_LABELS = {
+  chat:    "Chats",
+  memory:  "Memory",
+  skill:   "Skills",
+  job:     "Jobs",
+  mission: "Missions"
+}
+
+export default class extends Controller {
+  static targets = ["root", "backdrop", "input", "results"]
+  static values  = { searchUrl: String }
+
+  initialize() {
+    this.activeIndex = -1
+    this.flatItems   = []
+    this.fetchCtl    = null
+    this.debounceId  = null
+  }
+
+  connect() {
+    this._onGlobalKey = this.onGlobalKey.bind(this)
+    document.addEventListener("keydown", this._onGlobalKey)
+    this.backdropTarget.addEventListener("click", () => this.close())
+  }
+
+  disconnect() {
+    document.removeEventListener("keydown", this._onGlobalKey)
+    if (this.fetchCtl) this.fetchCtl.abort()
+    clearTimeout(this.debounceId)
+  }
+
+  onGlobalKey(event) {
+    const isMod = event.metaKey || event.ctrlKey
+    if (isMod && event.key.toLowerCase() === "k") {
+      event.preventDefault()
+      if (this.isOpen()) {
+        this.close()
+      } else {
+        this.open()
+      }
+    } else if (event.key === "Escape" && this.isOpen()) {
+      event.preventDefault()
+      this.close()
+    }
+  }
+
+  open() {
+    this.rootTarget.classList.remove("command-palette--hidden")
+    this.rootTarget.setAttribute("aria-hidden", "false")
+    this.inputTarget.value = ""
+    this.inputTarget.focus()
+    this.refresh("")
+  }
+
+  close() {
+    this.rootTarget.classList.add("command-palette--hidden")
+    this.rootTarget.setAttribute("aria-hidden", "true")
+    this.activeIndex = -1
+    this.flatItems   = []
+  }
+
+  isOpen() {
+    return !this.rootTarget.classList.contains("command-palette--hidden")
+  }
+
+  onInput(event) {
+    const q = event.target.value
+    clearTimeout(this.debounceId)
+    this.debounceId = setTimeout(() => this.refresh(q), 120)
+  }
+
+  onKey(event) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault()
+      this.move(1)
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault()
+      this.move(-1)
+    } else if (event.key === "Enter") {
+      event.preventDefault()
+      this.activate()
+    }
+  }
+
+  move(delta) {
+    if (this.flatItems.length === 0) return
+    this.activeIndex = (this.activeIndex + delta + this.flatItems.length) % this.flatItems.length
+    this.updateActive()
+  }
+
+  updateActive() {
+    const items = this.resultsTarget.querySelectorAll(".command-palette-item")
+    items.forEach((el, i) => {
+      el.classList.toggle("command-palette-item--active", i === this.activeIndex)
+      if (i === this.activeIndex) {
+        el.scrollIntoView({ block: "nearest" })
+      }
+    })
+  }
+
+  activate() {
+    const item = this.flatItems[this.activeIndex]
+    if (item) {
+      this.close()
+      window.location.href = item.url
+    }
+  }
+
+  async refresh(q) {
+    if (this.fetchCtl) this.fetchCtl.abort()
+    this.fetchCtl = new AbortController()
+    try {
+      const url = `${this.searchUrlValue}?q=${encodeURIComponent(q)}`
+      const res = await fetch(url, {
+        headers: { Accept: "application/json" },
+        signal: this.fetchCtl.signal
+      })
+      if (!res.ok) return
+      const data = await res.json()
+      this.render(data)
+    } catch (e) {
+      if (e.name !== "AbortError") console.error(e)
+    }
+  }
+
+  // H8: build the result DOM with createElement + textContent.
+  // NEVER use innerHTML — titles come from user-controlled records.
+  render(data) {
+    const root = this.resultsTarget
+    while (root.firstChild) root.removeChild(root.firstChild)
+    this.flatItems = []
+
+    for (const [kind, items] of Object.entries(data)) {
+      if (!items || items.length === 0) continue
+
+      const heading = document.createElement("li")
+      heading.classList.add("command-palette-group")
+      heading.textContent = KIND_LABELS[kind] || kind
+      root.appendChild(heading)
+
+      for (const item of items) {
+        const li = document.createElement("li")
+        li.classList.add("command-palette-item")
+        li.dataset.url = item.url
+        li.addEventListener("click", () => {
+          this.close()
+          window.location.href = item.url
+        })
+
+        const kindBadge = document.createElement("span")
+        kindBadge.classList.add("command-palette-item__kind")
+        kindBadge.textContent = item.kind
+        li.appendChild(kindBadge)
+
+        const titleSpan = document.createElement("span")
+        titleSpan.classList.add("command-palette-item__title")
+        titleSpan.textContent = item.title
+        li.appendChild(titleSpan)
+
+        root.appendChild(li)
+        this.flatItems.push({ url: item.url, kind: item.kind })
+      }
+    }
+
+    this.activeIndex = this.flatItems.length > 0 ? 0 : -1
+    this.updateActive()
+  }
+}

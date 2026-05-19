@@ -89,6 +89,11 @@ Rails.application.routes.draw do
     end
   end
 
+  # Global Cmd-K / Ctrl-K command palette. Searches across the user's chats,
+  # memory files, skills, scheduled jobs, and swarm missions and returns a
+  # grouped JSON payload the Stimulus controller renders into the modal.
+  resource :command_palette, only: %i[show], controller: "command_palette"
+
   # OpenAI-compatible API surface (Phase 7). The wire path is `/v1/*` (no `/api`
   # prefix) to match OpenAI's URL shape exactly — clients like Cursor/Continue
   # hardcode `/v1/responses`. The `module: "api/v1"` bridge keeps the

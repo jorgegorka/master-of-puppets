@@ -25,5 +25,6 @@
 
   <body>
     <%= yield %>
+    <%= render "layouts/command_palette" if Current.user %>
   </body>
 </html>

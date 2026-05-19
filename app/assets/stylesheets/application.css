@@ -8,4 +8,5 @@
 @import "./components.css";
 @import "./dashboard.css";
 @import "./kanban.css";
+@import "./command_palette.css";
 @import "./utilities.css";
