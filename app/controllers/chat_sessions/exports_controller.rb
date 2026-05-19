@@ -19,7 +19,7 @@ class ChatSessions::ExportsController < ApplicationController
 
     respond_to do |format|
       format.md   { send_data exporter.to_markdown, type: "text/markdown",    disposition: "attachment", filename: filename(".md") }
-      format.json { send_data exporter.to_json,    type: "application/json", disposition: "attachment", filename: filename(".json") }
+      format.json { send_data exporter.to_json_payload, type: "application/json", disposition: "attachment", filename: filename(".json") }
     end
   end
 

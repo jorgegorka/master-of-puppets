@@ -42,7 +42,7 @@ class ChatSession::Exporter
     out.string
   end
 
-  def to_json(*)
+  def to_json_payload
     JSON.pretty_generate(
       chat_session: {
         id:          @chat_session.id,
