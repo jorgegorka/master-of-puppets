@@ -61,8 +61,12 @@ env:
     # Bearer-token rate limiting is on in production.
     MOP_RACK_ATTACK_ENABLED: "1"
 
-    # Supervisor socket location (default tmp/sockets/agents_supervisor.sock).
-    # Override only if you remap tmp/.
+    # Supervisor socket lives on the shared volume so the web + worker
+    # containers (separate Kamal roles, separate filesystems) can reach
+    # the supervisor's UNIX socket. Default tmp/sockets/agents_supervisor.sock
+    # is per-container — useless across roles. bin/agents_supervisor mkdir_p's
+    # the parent dir before bind, and chmod 0600 works on bind-mounted volumes.
+    MOP_SUPERVISOR_SOCKET: /rails/storage/sockets/agents_supervisor.sock
 
     # H7: cache name fingerprint for the PWA service worker. Sync with deploy id.
     # MOP_DEPLOY_FINGERPRINT: ${KAMAL_VERSION}
