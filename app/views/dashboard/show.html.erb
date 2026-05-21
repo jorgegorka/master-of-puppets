@@ -1,28 +1,133 @@
-<% content_for :title, "Dashboard" %>
+<% content_for :title, "Mission control" %>
 
 <%= turbo_stream_from "dashboard:#{Current.user.id}" %>
 
-<section class="pad max-width">
-  <h1>Dashboard</h1>
+<section class="dashboard pad-section max-width-fluid">
+  <header class="dashboard__header">
+    <div class="dashboard__heading">
+      <span class="dashboard__eyebrow">Mission control</span>
+      <h1 class="dashboard__title">
+        <%= Current.user.email.split("@").first.capitalize %>'s console
+      </h1>
+    </div>
+    <dl class="dashboard__pulse">
+      <div class="dashboard__pulse-item">
+        <dt>Agents online</dt>
+        <dd>
+          <span class="nums"><%= @dashboard.online_agent_count %></span>
+          <span class="dashboard__pulse-total">/ <%= @dashboard.total_agent_count %></span>
+        </dd>
+      </div>
+      <div class="dashboard__pulse-item">
+        <dt>Live work</dt>
+        <dd>
+          <span class="nums"><%= @dashboard.live_assignments.size %></span>
+          <span class="dashboard__pulse-total">assignments</span>
+        </dd>
+      </div>
+      <div class="dashboard__pulse-item">
+        <dt>Active missions</dt>
+        <dd>
+          <span class="nums"><%= @dashboard.active_missions.size %></span>
+        </dd>
+      </div>
+    </dl>
+  </header>
 
-  <%= render "rollups", rollup: @dashboard.rollup %>
+  <% if @dashboard.empty? %>
+    <section class="dashboard__empty">
+      <p class="dashboard__empty-prompt">No agents are running and the workspace is quiet.</p>
+      <p class="dashboard__empty-cta">
+        Press
+        <kbd>⌘</kbd><kbd>K</kbd>
+        and type <span class="font-mono">new mission</span> to dispatch one, or
+        <%= link_to "create an agent profile", agent_profiles_path %>.
+      </p>
+    </section>
+  <% else %>
+    <% if @dashboard.live_assignments.any? %>
+      <section class="dashboard__section dashboard__section--live">
+        <header class="dashboard__section-head">
+          <h2 class="dashboard__section-title">
+            <span class="dashboard__live-dot" aria-hidden="true"></span>
+            In flight
+          </h2>
+          <span class="dashboard__section-meta">
+            <%= pluralize(@dashboard.live_assignments.size, "assignment") %>
+          </span>
+        </header>
+        <ol class="live-list">
+          <% @dashboard.live_assignments.each do |assignment| %>
+            <li class="live-list__row">
+              <span class="live-list__id nums"><%= "A-#{assignment.id.to_s.rjust(4, '0')}" %></span>
+              <span class="badge badge--<%= assignment.state %>"><%= assignment.state %></span>
+              <%= link_to assignment.task.to_s.truncate(96), swarm_mission_path(assignment.swarm_mission), class: "live-list__task" %>
+              <span class="live-list__agent font-mono"><%= assignment.agent_profile.display_name %></span>
+              <time class="live-list__time" datetime="<%= assignment.updated_at.iso8601 %>"
+                    title="<%= assignment.updated_at.iso8601 %>">
+                <%= time_ago_in_words(assignment.updated_at) %>
+              </time>
+            </li>
+          <% end %>
+        </ol>
+      </section>
+    <% end %>
 
-  <section class="recent-runs">
-    <h2>Recent runs</h2>
-    <%= render "recent_runs", runs: @dashboard.recent_runs %>
-  </section>
+    <% if @dashboard.agents.any? %>
+      <section class="dashboard__section">
+        <header class="dashboard__section-head">
+          <h2 class="dashboard__section-title">Agents</h2>
+          <%= link_to "Manage →", agent_profiles_path, class: "dashboard__section-link" %>
+        </header>
+        <ol class="agent-list">
+          <% @dashboard.agents.each do |agent| %>
+            <li class="agent-list__row">
+              <span class="agent-list__status agent-list__status--<%= agent.status %>" aria-label="<%= agent.status %>"></span>
+              <span class="agent-list__name"><%= agent.display_name %></span>
+              <span class="agent-list__role font-mono"><%= agent.role %></span>
+              <span class="agent-list__model font-mono txt-mute"><%= agent.provider %>/<%= agent.model %></span>
+              <span class="agent-list__skills">
+                <span class="nums"><%= agent.skills.size %></span>
+                <span class="txt-mute"> skills</span>
+              </span>
+            </li>
+          <% end %>
+        </ol>
+      </section>
+    <% end %>
 
-  <section class="mcp-status">
-    <h2>MCP servers</h2>
-    <%= render "mcp_status", mcp_servers: @dashboard.mcp_servers %>
-  </section>
+    <%= render "activity", entries: @dashboard.activity %>
 
-  <section class="incidents">
-    <h2>Incidents</h2>
-    <ul class="card-list">
-      <% @dashboard.incidents.each do |ev| %>
-        <li><%= ev.occurred_at.iso8601 %> — <code><%= ev.action %></code> — <%= ev.particulars.to_json.truncate(140) %></li>
-      <% end %>
-    </ul>
-  </section>
+    <%= render "rollups", rollup: @dashboard.rollup %>
+
+    <% if @dashboard.mcp_servers.any? || @dashboard.incidents.any? %>
+      <div class="dashboard__grid">
+        <% if @dashboard.mcp_servers.any? %>
+          <%= render "mcp_status", mcp_servers: @dashboard.mcp_servers %>
+        <% end %>
+
+        <% if @dashboard.incidents.any? %>
+          <section class="dashboard__section dashboard__section--quiet">
+            <header class="dashboard__section-head">
+              <h2 class="dashboard__section-title">Incidents</h2>
+              <span class="dashboard__section-meta">Last <%= @dashboard.incidents.size %></span>
+            </header>
+            <details class="incident-list">
+              <summary class="incident-list__summary">
+                <%= pluralize(@dashboard.incidents.size, "event") %> recorded
+              </summary>
+              <ol class="incident-list__items">
+                <% @dashboard.incidents.each do |ev| %>
+                  <li class="incident-list__row">
+                    <time class="font-mono nums txt-mute"><%= ev.occurred_at.strftime("%m-%d %H:%M") %></time>
+                    <code class="incident-list__action"><%= ev.action %></code>
+                  </li>
+                <% end %>
+              </ol>
+            </details>
+          </section>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
 </section>

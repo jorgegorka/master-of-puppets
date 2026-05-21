@@ -2,8 +2,8 @@ profiles:
   - slug: backend
     display_name: Backend Worker
     role: backend-engineer
-    model: claude-sonnet-4-5
-    provider: anthropic
+    model: sonnet
+    provider: claude-cli
     specialties:
       - Rails
       - SQLite
@@ -16,8 +16,8 @@ profiles:
   - slug: frontend
     display_name: Frontend Worker
     role: frontend-engineer
-    model: claude-sonnet-4-5
-    provider: anthropic
+    model: sonnet
+    provider: claude-cli
     specialties:
       - Stimulus
       - Turbo Streams
@@ -25,4 +25,46 @@ profiles:
     avoid_tasks:
       - migrations
     cwd: agents/frontend
+    enabled: true
+
+  - slug: reviewer
+    display_name: Code Reviewer
+    role: reviewer
+    model: sonnet
+    provider: claude-cli
+    specialties:
+      - reading diffs
+      - spotting missed callers
+      - test coverage gaps
+    avoid_tasks:
+      - writing new code
+    cwd: agents/reviewer
+    enabled: true
+
+  - slug: researcher
+    display_name: Researcher
+    role: researcher
+    model: sonnet
+    provider: claude-cli
+    specialties:
+      - web search
+      - documentation lookups
+      - summarizing sources
+    avoid_tasks:
+      - code edits
+    cwd: agents/researcher
+    enabled: true
+
+  - slug: devops
+    display_name: DevOps Worker
+    role: devops-engineer
+    model: sonnet
+    provider: claude-cli
+    specialties:
+      - Kamal
+      - Docker
+      - CI pipelines
+    avoid_tasks:
+      - product copy
+    cwd: agents/devops
     enabled: true

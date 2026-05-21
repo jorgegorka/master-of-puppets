@@ -1,3 +1,9 @@
+<%# Retained for backwards compatibility with JobRun#broadcast_run_update.
+    The dashboard itself uses _activity.html.erb (a unified log of recent
+    missions + job runs). When this partial is broadcast into a page that
+    has the new structure, the target id no longer exists and the replace
+    is a no-op — safe to delete once JobRun is updated to target
+    dashboard-activity instead. %>
 <ul id="dashboard-recent-runs" class="card-list">
   <% runs.each do |run| %>
     <%= render "scheduled_jobs/runs/run", run: run %>

@@ -1,0 +1,15 @@
+- main [ref=e2]:
+  - generic [ref=e3]:
+    - generic [ref=e4]:
+      - img [ref=e6]
+      - heading "Master of Puppets" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Operations console · sign in
+    - generic [ref=e12]:
+      - generic [ref=e13]:
+        - generic [ref=e14]: Email
+        - textbox "Email" [active] [ref=e15]
+      - generic [ref=e16]:
+        - generic [ref=e17]: Password
+        - textbox "Password" [ref=e18]
+      - button "Sign in" [ref=e19] [cursor=pointer]
+    - generic [ref=e20]: You command from here.

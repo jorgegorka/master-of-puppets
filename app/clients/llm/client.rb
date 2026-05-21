@@ -11,6 +11,8 @@ module Llm
         OpenAi.new(config)
       when "ollama"
         Ollama.new(config)
+      when "claude-cli"
+        ClaudeCli.new(config)
       else
         raise ArgumentError, "unknown provider #{provider.inspect}"
       end

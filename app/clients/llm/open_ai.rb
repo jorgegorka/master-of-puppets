@@ -21,7 +21,7 @@ module Llm
       @conn   = build_connection
     end
 
-    def stream(messages:, tools:, model:, system: nil, &block)
+    def stream(messages:, tools:, model:, system: nil, session_context: {}, &block)
       payload = {
         model:          model,
         messages:       to_openai_messages(messages, system: system),

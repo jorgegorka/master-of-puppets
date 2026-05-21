@@ -15,3 +15,10 @@ ollama:
   base_url: http://localhost:11434
   default_model: llama3
   enabled: false
+
+claude_cli:
+  provider: claude-cli
+  default_model: sonnet
+  enabled: true
+  permission_mode: acceptEdits
+  allowed_tools: '["Read","Edit","Bash"]'

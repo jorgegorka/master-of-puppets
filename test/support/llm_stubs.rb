@@ -60,7 +60,7 @@ module LlmStubs
       @usage = usage
     end
 
-    def stream(messages:, tools:, model:, system: nil)
+    def stream(messages:, tools:, model:, system: nil, session_context: {})
       yield(type: :message_start, message_id: "msg_stub", model: model)
       yield(type: :content_block_start, index: 0, block: { type: "text", text: "" })
       yield(type: :text_delta, index: 0, text: @text)

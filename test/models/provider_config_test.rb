@@ -8,8 +8,9 @@ class ProviderConfigTest < ActiveSupport::TestCase
   end
 
   test "enabled scope filters out disabled" do
-    enabled_count = ProviderConfig.enabled.count
-    assert_equal 1, enabled_count, "fixtures should have one enabled provider"
+    enabled_providers = ProviderConfig.enabled.pluck(:provider)
+    assert_equal %w[anthropic claude-cli].sort, enabled_providers.sort,
+      "fixtures should expose anthropic + claude-cli as enabled"
   end
 
   test "provider uniqueness validated" do

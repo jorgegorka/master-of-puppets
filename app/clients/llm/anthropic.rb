@@ -10,7 +10,9 @@ module Llm
     end
 
     # Streams a model turn. Yields normalized events; returns a usage summary.
-    def stream(messages:, tools:, model:, system: nil, &block)
+    # session_context is accepted for adapter-contract uniformity; Anthropic
+    # passes the full message array each turn so no per-session state is needed.
+    def stream(messages:, tools:, model:, system: nil, session_context: {}, &block)
       raw = @client.messages.stream(
         model:      model,
         max_tokens: 8_192,

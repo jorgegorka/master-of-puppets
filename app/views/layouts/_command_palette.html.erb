@@ -1,18 +1,31 @@
 <div data-controller="command-palette"
      data-command-palette-search-url-value="<%= command_palette_path %>"
      data-command-palette-target="root"
-     class="command-palette command-palette--hidden"
+     class="cmdk cmdk--hidden"
      role="dialog"
      aria-hidden="true"
      aria-label="Command palette">
-  <div data-command-palette-target="backdrop" class="command-palette-backdrop"></div>
-  <div class="command-palette-modal">
-    <input data-command-palette-target="input"
-           data-action="input->command-palette#onInput keydown->command-palette#onKey"
-           type="text"
-           placeholder="Search chats, memory, skills, jobs, missions…"
-           autocomplete="off"
-           spellcheck="false">
-    <ul data-command-palette-target="results" class="command-palette-results"></ul>
+  <div data-command-palette-target="backdrop" class="cmdk__backdrop"></div>
+
+  <div class="cmdk__hud">
+    <div class="cmdk__bar">
+      <span class="cmdk__prompt" aria-hidden="true">▸</span>
+      <input data-command-palette-target="input"
+             data-action="input->command-palette#onInput keydown->command-palette#onKey"
+             type="text"
+             class="cmdk__input"
+             placeholder="Jump to a chat, mission, job, memory note, or skill…"
+             autocomplete="off"
+             spellcheck="false">
+      <span class="cmdk__hint">
+        <kbd>↑</kbd><kbd>↓</kbd> nav
+        <span class="cmdk__hint-sep">·</span>
+        <kbd>↵</kbd> open
+        <span class="cmdk__hint-sep">·</span>
+        <kbd>esc</kbd> close
+      </span>
+    </div>
+
+    <ol data-command-palette-target="results" class="cmdk__results"></ol>
   </div>
 </div>

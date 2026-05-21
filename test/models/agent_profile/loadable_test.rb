@@ -5,7 +5,8 @@ class AgentProfile::LoadableTest < ActiveSupport::TestCase
     Current.user = users(:one)
     SwarmAssignment.delete_all
     AgentProfile.delete_all
-    assert_difference -> { AgentProfile.count }, 2 do
+    expected_count = YAML.safe_load_file(Rails.root.join("db/seeds/agent_profiles.yml"))["profiles"].size
+    assert_difference -> { AgentProfile.count }, expected_count do
       AgentProfile.refresh_from_yaml!
     end
     backend = AgentProfile.find_by!(slug: "backend")

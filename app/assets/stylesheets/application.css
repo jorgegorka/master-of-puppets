@@ -1,12 +1,14 @@
 /*
- * Top-level stylesheet. Propshaft serves these via the manifest below.
- * Files are loaded in layer order; see _global.css for the @layer declaration.
+ * Stylesheet manifest.
+ *
+ * Rails 8 + Propshaft expands `stylesheet_link_tag :app` (see application
+ * layout) into one <link> per file in app/assets/stylesheets. Each file is
+ * fingerprinted and loaded individually, so the @import statements that
+ * used to live here are now redundant and only produced unfingerprinted
+ * 404 requests in the console.
+ *
+ * Layer ordering is enforced in _global.css via `@layer reset, base,
+ * components, modules, utilities, native, platform;` — the underscore
+ * prefix on _global.css guarantees it loads first under Propshaft's
+ * alphabetical ordering.
  */
-
-@import "./_global.css";
-@import "./base.css";
-@import "./components.css";
-@import "./dashboard.css";
-@import "./kanban.css";
-@import "./command_palette.css";
-@import "./utilities.css";

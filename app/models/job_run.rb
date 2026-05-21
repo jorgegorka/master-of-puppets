@@ -45,10 +45,10 @@ class JobRun < ApplicationRecord
   # `turbo_stream_from @scheduled_job`; the partial wraps the <li> in
   # `dom_id(run)` so the replace target matches.
   #
-  # Also fans out to the per-user dashboard stream so the "Recent runs"
-  # rollup updates without a page reload. The stream key is a plain string
-  # (`"dashboard:#{user_id}"`), so we use the explicit Turbo::StreamsChannel
-  # API rather than `broadcast_replace_to(record)`.
+  # Also fans out to the per-user dashboard activity log so any run that
+  # finishes (or starts) shows up without a page reload. The stream key is
+  # a plain string (`"dashboard:#{user_id}"`), so we use the explicit
+  # Turbo::StreamsChannel API rather than `broadcast_replace_to(record)`.
   after_commit :broadcast_run_update, on: %i[create update]
 
   private
@@ -58,11 +58,12 @@ class JobRun < ApplicationRecord
         partial: "scheduled_jobs/runs/run",
         locals:  { run: self }
 
+      user = scheduled_job.user
       Turbo::StreamsChannel.broadcast_replace_to(
-        "dashboard:#{scheduled_job.user_id}",
-        target:  "dashboard-recent-runs",
-        partial: "dashboard/recent_runs",
-        locals:  { runs: scheduled_job.user.job_runs.includes(:scheduled_job).recent.limit(10) }
+        "dashboard:#{user.id}",
+        target:  "dashboard-activity",
+        partial: "dashboard/activity",
+        locals:  { entries: Dashboard::Show.new(user).activity }
       )
     end
 end

@@ -18,6 +18,8 @@ module Swarm
           assignment_id: assignment.id,
           profile_slug:  profile.slug,
           cwd:           cwd,
+          provider:      profile.provider,
+          model:         profile.model,
           cols:          DEFAULT_COLS,
           rows:          DEFAULT_ROWS
         }

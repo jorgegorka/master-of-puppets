@@ -1,0 +1,214 @@
+- generic [active] [ref=e26]:
+  - banner [ref=e27]:
+    - generic [ref=e28]:
+      - link "Master of Puppets — dashboard" [ref=e29] [cursor=pointer]:
+        - /url: /
+        - img [ref=e31]
+        - generic [ref=e35]:
+          - generic [ref=e36]: Master
+          - generic [ref=e37]: of
+          - generic [ref=e38]: Puppets
+      - navigation "Primary" [ref=e39]:
+        - list [ref=e40]:
+          - listitem [ref=e41]:
+            - link "Chat" [ref=e42] [cursor=pointer]:
+              - /url: /chat
+          - listitem [ref=e43]:
+            - link "Jobs" [ref=e44] [cursor=pointer]:
+              - /url: /jobs
+          - listitem [ref=e45]:
+            - link "Swarm" [ref=e46] [cursor=pointer]:
+              - /url: /swarm/kanban
+          - listitem [ref=e47]:
+            - link "Memory" [ref=e48] [cursor=pointer]:
+              - /url: /memory
+          - listitem [ref=e49]:
+            - link "Files" [ref=e50] [cursor=pointer]:
+              - /url: /files
+          - listitem [ref=e51]:
+            - link "Skills" [ref=e52] [cursor=pointer]:
+              - /url: /skills
+          - listitem [ref=e53]:
+            - link "Terminals" [ref=e54] [cursor=pointer]:
+              - /url: /terminals
+          - listitem [ref=e55]:
+            - link "MCP" [ref=e56] [cursor=pointer]:
+              - /url: /mcp_servers
+      - generic [ref=e57]:
+        - button "Open command palette" [ref=e58] [cursor=pointer]:
+          - img [ref=e59]
+          - generic [ref=e62]: Jump or search
+          - generic [ref=e63]:
+            - generic [ref=e64]: ⌘
+            - generic [ref=e65]: K
+        - link "Settings" [ref=e66] [cursor=pointer]:
+          - /url: /settings
+          - img [ref=e67]
+        - button "Account" [ref=e70] [cursor=pointer]:
+          - generic [ref=e71]: A
+          - generic [ref=e72]: admin
+    - status [ref=e73]:
+      - list [ref=e74]:
+        - listitem [ref=e75]:
+          - generic [ref=e76]: Missions
+          - generic [ref=e77]: "1"
+        - listitem [ref=e78]:
+          - generic [ref=e79]: Agents
+          - generic [ref=e80]: "1"
+          - generic [ref=e81]: live
+        - listitem [ref=e82]:
+          - generic [ref=e83]: Jobs
+          - generic [ref=e84]: "3"
+        - listitem [ref=e85]:
+          - generic [ref=e86]: Today
+          - generic [ref=e87]: $0.0099
+      - generic [ref=e90]: Online
+  - main [ref=e91]:
+    - generic [ref=e92]:
+      - generic [ref=e93]:
+        - generic [ref=e94]:
+          - generic [ref=e95]: Mission control
+          - heading "Admin's console" [level=1] [ref=e96]
+        - generic [ref=e97]:
+          - generic [ref=e98]:
+            - term [ref=e99]: Agents online
+            - definition [ref=e100]: 0 / 5
+          - generic [ref=e101]:
+            - term [ref=e102]: Live work
+            - definition [ref=e103]: 1 assignments
+          - generic [ref=e104]:
+            - term [ref=e105]: Active missions
+            - definition [ref=e106]: "1"
+      - generic [ref=e107]:
+        - generic [ref=e108]:
+          - heading "In flight" [level=2] [ref=e109]: In flight
+          - generic [ref=e111]: 1 assignment
+        - list [ref=e112]:
+          - listitem [ref=e113]:
+            - generic [ref=e114]: A-0014
+            - generic [ref=e115]: running
+            - link "Capture flamegraphs of the dashboard render path with stackprof." [ref=e116] [cursor=pointer]:
+              - /url: /swarm/missions/10
+            - generic [ref=e117]: Backend Worker
+            - time [ref=e118]: about 1 hour
+      - generic [ref=e119]:
+        - generic [ref=e120]:
+          - heading "Agents" [level=2] [ref=e121]
+          - link "Manage →" [ref=e122] [cursor=pointer]:
+            - /url: /swarm/agents
+        - list [ref=e123]:
+          - listitem [ref=e124]:
+            - generic "offline" [ref=e125]
+            - generic [ref=e126]: Backend Worker
+            - generic [ref=e127]: backend-engineer
+            - generic [ref=e128]: anthropic/claude-sonnet-4-5
+            - generic [ref=e129]: 2 skills
+          - listitem [ref=e130]:
+            - generic "offline" [ref=e131]
+            - generic [ref=e132]: Code Reviewer
+            - generic [ref=e133]: reviewer
+            - generic [ref=e134]: anthropic/claude-sonnet-4-5
+            - generic [ref=e135]: 2 skills
+          - listitem [ref=e136]:
+            - generic "offline" [ref=e137]
+            - generic [ref=e138]: DevOps Worker
+            - generic [ref=e139]: devops-engineer
+            - generic [ref=e140]: anthropic/claude-sonnet-4-5
+            - generic [ref=e141]: 1 skills
+          - listitem [ref=e142]:
+            - generic "offline" [ref=e143]
+            - generic [ref=e144]: Frontend Worker
+            - generic [ref=e145]: frontend-engineer
+            - generic [ref=e146]: anthropic/claude-sonnet-4-5
+            - generic [ref=e147]: 2 skills
+          - listitem [ref=e148]:
+            - generic "offline" [ref=e149]
+            - generic [ref=e150]: Researcher
+            - generic [ref=e151]: researcher
+            - generic [ref=e152]: anthropic/claude-sonnet-4-5
+            - generic [ref=e153]: 3 skills
+      - generic [ref=e154]:
+        - generic [ref=e155]:
+          - heading "Activity" [level=2] [ref=e156]
+          - generic [ref=e157]: Last 24h
+        - list [ref=e158]:
+          - listitem [ref=e159]:
+            - time [ref=e160]: 09:22
+            - generic [ref=e161]: mission
+            - generic [ref=e162]: cancelled
+            - link "Cancelled scratchpad" [ref=e163] [cursor=pointer]:
+              - /url: /swarm/missions/12
+            - generic [ref=e164]: Explore moving the supervisor to a gRPC transport.
+          - listitem [ref=e165]:
+            - time [ref=e166]: 09:22
+            - generic [ref=e167]: mission
+            - generic [ref=e168]: planning_failed
+            - link "Migrate to Solid Cable" [ref=e169] [cursor=pointer]:
+              - /url: /swarm/missions/11
+            - generic [ref=e170]: Replace Redis-backed ActionCable with Solid Cable, keep Turbo Streams working.
+          - listitem [ref=e171]:
+            - time [ref=e172]: 09:22
+            - generic [ref=e173]: mission
+            - generic [ref=e174]: complete
+            - link "Refactor billing module" [ref=e175] [cursor=pointer]:
+              - /url: /swarm/missions/9
+            - generic [ref=e176]: Extract billing concerns out of User into a Billing namespace and update all callers.
+          - listitem [ref=e177]:
+            - time [ref=e178]: 09:22
+            - generic [ref=e179]: job
+            - generic [ref=e180]: succeeded
+            - link "Hourly security audit" [ref=e181] [cursor=pointer]:
+              - /url: /jobs/10/runs/15
+            - generic [ref=e182]: 7.0s · $0.0022
+          - listitem [ref=e183]:
+            - time [ref=e184]: 09:22
+            - generic [ref=e185]: job
+            - generic [ref=e186]: cancelled
+            - link "Hourly security audit" [ref=e187] [cursor=pointer]:
+              - /url: /jobs/10/runs/14
+            - generic [ref=e188]: 12.0s · $0.0007
+          - listitem [ref=e189]:
+            - time [ref=e190]: 09:22
+            - generic [ref=e191]: job
+            - generic [ref=e192]: failed
+            - link "Hourly security audit" [ref=e193] [cursor=pointer]:
+              - /url: /jobs/10/runs/13
+            - generic [ref=e194]: 8.0s · $0.0001
+          - listitem [ref=e195]:
+            - time [ref=e196]: 09:22
+            - generic [ref=e197]: job
+            - generic [ref=e198]: succeeded
+            - link "Hourly security audit" [ref=e199] [cursor=pointer]:
+              - /url: /jobs/10/runs/12
+            - generic [ref=e200]: 5.0s · $0.002
+          - listitem [ref=e201]:
+            - time [ref=e202]: 09:22
+            - generic [ref=e203]: job
+            - generic [ref=e204]: succeeded
+            - link "Hourly security audit" [ref=e205] [cursor=pointer]:
+              - /url: /jobs/10/runs/11
+            - generic [ref=e206]: 6.0s · $0.0021
+      - generic [ref=e207]:
+        - generic [ref=e208]:
+          - heading "Trends" [level=2] [ref=e209]
+          - generic [ref=e210]: Last 14 days
+        - generic [ref=e211]:
+          - figure "Tokens by day" [ref=e212]:
+            - generic [ref=e213]: Tokens by day
+          - figure "Cost by model" [ref=e216]:
+            - generic [ref=e217]: Cost by model
+      - generic [ref=e221]:
+        - generic [ref=e222]:
+          - heading "MCP servers" [level=2] [ref=e223]
+          - link "All →" [ref=e224] [cursor=pointer]:
+            - /url: /mcp_servers
+        - list [ref=e225]:
+          - listitem [ref=e226]:
+            - generic [ref=e227]: Broken demo
+            - generic [ref=e228]: error
+          - listitem [ref=e229]:
+            - generic [ref=e230]: Filesystem MCP
+            - generic [ref=e231]: reachable
+          - listitem [ref=e232]:
+            - generic [ref=e233]: Linear
+            - generic [ref=e234]: reachable

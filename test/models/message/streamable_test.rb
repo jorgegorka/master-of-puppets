@@ -135,7 +135,7 @@ class Message::StreamableTest < ActiveSupport::TestCase
 
     call_count = 0
     adapter = Object.new
-    adapter.define_singleton_method(:stream) do |messages:, tools:, model:, system: nil, &block|
+    adapter.define_singleton_method(:stream) do |messages:, tools:, model:, system: nil, session_context: {}, &block|
       events = call_count.zero? ? turn1 : turn2
       call_count += 1
       events.each(&block)
@@ -406,7 +406,7 @@ class Message::StreamableTest < ActiveSupport::TestCase
 
     def build_fake_adapter(events: [], usage: {}, raise_error: nil)
       adapter = Object.new
-      adapter.define_singleton_method(:stream) do |messages:, tools:, model:, system: nil, &block|
+      adapter.define_singleton_method(:stream) do |messages:, tools:, model:, system: nil, session_context: {}, &block|
         raise raise_error if raise_error
         events.each(&block)
         usage

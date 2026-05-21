@@ -1,0 +1,23 @@
+<section id="dashboard-activity" class="dashboard__section">
+  <header class="dashboard__section-head">
+    <h2 class="dashboard__section-title">Activity</h2>
+    <span class="dashboard__section-meta">Last 24h</span>
+  </header>
+  <% if entries.empty? %>
+    <p class="dashboard__section-empty">Nothing has happened yet.</p>
+  <% else %>
+    <ol class="activity-log">
+      <% entries.each do |entry| %>
+        <li class="activity-log__row">
+          <time class="activity-log__time font-mono nums" datetime="<%= entry.at.iso8601 %>">
+            <%= entry.at.strftime("%H:%M") %>
+          </time>
+          <span class="activity-log__kind"><%= entry.kind %></span>
+          <span class="badge badge--<%= entry.state %>"><%= entry.state %></span>
+          <%= link_to entry.title, entry.url, class: "activity-log__title" %>
+          <span class="activity-log__subtitle txt-mute"><%= entry.subtitle %></span>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+</section>

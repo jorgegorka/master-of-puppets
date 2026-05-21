@@ -1,5 +1,18 @@
-<ul id="dashboard-mcp-status" class="card-list">
-  <% mcp_servers.each do |srv| %>
-    <li><%= srv.name %> — <span class="badge"><%= srv.status %></span></li>
+<section id="dashboard-mcp-status" class="dashboard__section dashboard__section--quiet">
+  <header class="dashboard__section-head">
+    <h2 class="dashboard__section-title">MCP servers</h2>
+    <%= link_to "All →", mcp_servers_path, class: "dashboard__section-link" %>
+  </header>
+  <% if mcp_servers.empty? %>
+    <p class="dashboard__section-empty">No MCP servers configured.</p>
+  <% else %>
+    <ul class="mcp-list">
+      <% mcp_servers.each do |srv| %>
+        <li class="mcp-list__row">
+          <span class="mcp-list__name font-mono"><%= srv.name %></span>
+          <span class="badge badge--<%= srv.status == 'connected' ? 'ok' : 'warn' %>"><%= srv.status %></span>
+        </li>
+      <% end %>
+    </ul>
   <% end %>
-</ul>
+</section>

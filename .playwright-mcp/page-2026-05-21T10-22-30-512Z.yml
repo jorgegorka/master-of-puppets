@@ -1,0 +1,11 @@
+- main [ref=e14]:
+  - generic [ref=e16]:
+    - heading "Sign in" [level=1] [ref=e17]
+    - alert [ref=e18]: Invalid email or password.
+    - generic [ref=e19]:
+      - generic [ref=e20]: Email
+      - textbox "Email" [active] [ref=e21]
+    - generic [ref=e22]:
+      - generic [ref=e23]: Password
+      - textbox "Password" [ref=e24]
+    - button "Sign in" [ref=e25]

@@ -1,19 +1,33 @@
 <% content_for :title, "Sign in" %>
 
-<section class="pad-double max-width center">
-  <%= form_with url: session_path, local: true, class: "flex flex-column gap auth-form" do |f| %>
-    <h1>Sign in</h1>
+<section class="auth">
+  <header class="auth__header">
+    <span class="auth__mark"><%= brand_mark(size: "2.2em") %></span>
+    <h1 class="auth__title">Master of Puppets</h1>
+    <p class="auth__eyebrow">Operations console · sign in</p>
+  </header>
+
+  <%= form_with url: session_path, local: true, class: "auth__form" do |f| %>
     <% if flash[:alert] %>
-      <p class="txt-negative" role="alert"><%= flash[:alert] %></p>
+      <p class="auth__alert" role="alert"><%= flash[:alert] %></p>
     <% end %>
-    <label class="flex flex-column gap-half">
-      <span>Email</span>
-      <%= f.email_field :email, required: true, autocomplete: "email", autofocus: true %>
+
+    <label class="auth__field">
+      <span class="auth__label">Email</span>
+      <%= f.email_field :email, required: true, autocomplete: "email",
+            autofocus: true, class: "auth__input" %>
     </label>
-    <label class="flex flex-column gap-half">
-      <span>Password</span>
-      <%= f.password_field :password, required: true, autocomplete: "current-password" %>
+
+    <label class="auth__field">
+      <span class="auth__label">Password</span>
+      <%= f.password_field :password, required: true,
+            autocomplete: "current-password", class: "auth__input" %>
     </label>
-    <%= f.submit "Sign in" %>
+
+    <%= f.submit "Sign in", class: "btn btn--primary auth__submit" %>
   <% end %>
+
+  <footer class="auth__footer">
+    <span>You command from here.</span>
+  </footer>
 </section>

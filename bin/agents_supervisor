@@ -412,7 +412,7 @@ module AgentsSupervisor
       FileUtils.mkdir_p(FIFO_DIR)
     end
 
-    def create(assignment_id:, profile_slug:, cwd:, cols: 120, rows: 40, **)
+    def create(assignment_id:, profile_slug:, cwd:, cols: 120, rows: 40, provider: nil, model: nil, **)
       aid  = coerce_assignment_id(assignment_id)
       cols = Integer(cols)
       rows = Integer(rows)
@@ -427,6 +427,7 @@ module AgentsSupervisor
       # built from a coerced Integer assignment_id and Shellwords.escape'd,
       # so a malicious JSON-RPC client can't smuggle shell metacharacters.
       run!("tmux", "pipe-pane", "-t", name, "-o", "cat >> #{Shellwords.escape(fifo.to_s)}")
+      launch_claude(name, model) if provider.to_s == "claude-cli"
       { tmux_session_name: name, fifo: fifo.to_s, profile_slug: profile_slug.to_s }
     end
 
@@ -462,6 +463,23 @@ module AgentsSupervisor
       # here before any value reaches tmux argv or a pipe-pane shell string.
       def coerce_assignment_id(value)
         Integer(value)
+      end
+
+      # Type `claude` into the freshly-spawned worker pane so the worker IS
+      # an interactive Claude Code session. Subsequent swarm.send_keys calls
+      # feed the kickoff prompt and any follow-ups directly to the running
+      # CLI — fulfilling the phase-6 "Claude Code-style loop" worker design.
+      # Each argv element is shell-quoted so an admin-set model alias that
+      # happens to contain shell metacharacters can't escape the launch line.
+      def launch_claude(name, model)
+        argv = [
+          "claude",
+          "--model", (model.to_s.presence || "sonnet"),
+          "--permission-mode", "acceptEdits"
+        ]
+        # -l (literal mode) prevents tmux from reinterpreting strings like
+        # "Enter" as key names; we append a real newline to trigger the shell.
+        run!("tmux", "send-keys", "-t", name, "-l", argv.shelljoin + "\n")
       end
 
       def session_alive?(name)

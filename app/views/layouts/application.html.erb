@@ -6,7 +6,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="application-name" content="Master Of Puppets">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#1a1a2e">
+    <meta name="theme-color" content="#252320" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f5f1e9" media="(prefers-color-scheme: light)">
+    <meta name="color-scheme" content="dark light">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
 
@@ -18,13 +20,24 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
 
+    <%# Geist (sans + mono) carries the editorial-grotesque + mono pairing.
+        Fallback chain in --font-sans / --font-mono keeps the app usable on
+        cold load before the woff2 lands. %>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+
     <%# Includes all stylesheet files in app/assets/stylesheets %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
 
   <body>
-    <%= yield %>
+    <%= render "layouts/navbar" if Current.user %>
+    <main>
+      <%= yield %>
+    </main>
     <%= render "layouts/command_palette" if Current.user %>
   </body>
 </html>

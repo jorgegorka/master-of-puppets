@@ -45,8 +45,8 @@ module SwarmMission::Decomposable
       chat = ChatSession.create!(
         user:           user,
         title:          "Conductor decomposition: #{title}",
-        model:          AgentProfile.first&.model    || "claude-sonnet-4-5",
-        provider:       AgentProfile.first&.provider || "anthropic",
+        model:          AgentProfile.first&.model    || "sonnet",
+        provider:       AgentProfile.first&.provider || "claude-cli",
         last_active_at: Time.current
       )
       prompt = decomposition_prompt(profiles: AgentProfile.rostered.to_a, user: user).to_s

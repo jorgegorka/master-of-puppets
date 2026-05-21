@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_05_17_174135) do
+ActiveRecord::Schema[8.1].define(version: 2026_05_21_120001) do
   create_table "agent_profile_skills", force: :cascade do |t|
     t.integer "agent_profile_id", null: false
     t.datetime "created_at", null: false
@@ -71,6 +71,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_17_174135) do
   end
 
   create_table "chat_sessions", force: :cascade do |t|
+    t.string "cli_session_id"
     t.datetime "created_at", null: false
     t.integer "forked_from_id"
     t.datetime "last_active_at"
@@ -196,11 +197,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_17_174135) do
   end
 
   create_table "provider_configs", force: :cascade do |t|
+    t.json "allowed_tools", default: []
     t.text "api_key"
     t.string "base_url"
     t.datetime "created_at", null: false
     t.string "default_model"
     t.boolean "enabled", default: false, null: false
+    t.string "permission_mode"
     t.string "provider", null: false
     t.datetime "updated_at", null: false
     t.index ["provider"], name: "index_provider_configs_on_provider", unique: true

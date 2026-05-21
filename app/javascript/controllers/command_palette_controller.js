@@ -1,12 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Hand-rolled Cmd-K / Ctrl-K command palette. Searches across chats,
-// memory, skills, jobs, and missions via a JSON endpoint and renders the
-// grouped results into the modal.
+// ⌘K / Ctrl-K palette. Searches across chats, memory, skills, jobs, and
+// missions via a JSON endpoint, then renders grouped results into the HUD.
 //
 // H8 hardening: results are rendered with document.createElement +
-// textContent ONLY. NEVER use innerHTML here — chat / memory titles are
-// user-controlled and would XSS through the palette.
+// textContent ONLY. NEVER use innerHTML — chat / memory titles come from
+// user-controlled records and would XSS through the palette.
 const KIND_LABELS = {
   chat:    "Chats",
   memory:  "Memory",
@@ -28,12 +27,15 @@ export default class extends Controller {
 
   connect() {
     this._onGlobalKey = this.onGlobalKey.bind(this)
+    this._onOpenEvent = () => (this.isOpen() ? this.close() : this.open())
     document.addEventListener("keydown", this._onGlobalKey)
+    document.addEventListener("command-palette:open", this._onOpenEvent)
     this.backdropTarget.addEventListener("click", () => this.close())
   }
 
   disconnect() {
     document.removeEventListener("keydown", this._onGlobalKey)
+    document.removeEventListener("command-palette:open", this._onOpenEvent)
     if (this.fetchCtl) this.fetchCtl.abort()
     clearTimeout(this.debounceId)
   }
@@ -54,7 +56,7 @@ export default class extends Controller {
   }
 
   open() {
-    this.rootTarget.classList.remove("command-palette--hidden")
+    this.rootTarget.classList.remove("cmdk--hidden")
     this.rootTarget.setAttribute("aria-hidden", "false")
     this.inputTarget.value = ""
     this.inputTarget.focus()
@@ -62,14 +64,14 @@ export default class extends Controller {
   }
 
   close() {
-    this.rootTarget.classList.add("command-palette--hidden")
+    this.rootTarget.classList.add("cmdk--hidden")
     this.rootTarget.setAttribute("aria-hidden", "true")
     this.activeIndex = -1
     this.flatItems   = []
   }
 
   isOpen() {
-    return !this.rootTarget.classList.contains("command-palette--hidden")
+    return !this.rootTarget.classList.contains("cmdk--hidden")
   }
 
   onInput(event) {
@@ -98,9 +100,9 @@ export default class extends Controller {
   }
 
   updateActive() {
-    const items = this.resultsTarget.querySelectorAll(".command-palette-item")
+    const items = this.resultsTarget.querySelectorAll(".cmdk__item")
     items.forEach((el, i) => {
-      el.classList.toggle("command-palette-item--active", i === this.activeIndex)
+      el.classList.toggle("cmdk__item--active", i === this.activeIndex)
       if (i === this.activeIndex) {
         el.scrollIntoView({ block: "nearest" })
       }
@@ -143,13 +145,13 @@ export default class extends Controller {
       if (!items || items.length === 0) continue
 
       const heading = document.createElement("li")
-      heading.classList.add("command-palette-group")
+      heading.classList.add("cmdk__group")
       heading.textContent = KIND_LABELS[kind] || kind
       root.appendChild(heading)
 
       for (const item of items) {
         const li = document.createElement("li")
-        li.classList.add("command-palette-item")
+        li.classList.add("cmdk__item")
         li.dataset.url = item.url
         li.addEventListener("click", () => {
           this.close()
@@ -157,18 +159,54 @@ export default class extends Controller {
         })
 
         const kindBadge = document.createElement("span")
-        kindBadge.classList.add("command-palette-item__kind")
+        kindBadge.classList.add("cmdk__item-kind")
         kindBadge.textContent = item.kind
         li.appendChild(kindBadge)
 
         const titleSpan = document.createElement("span")
-        titleSpan.classList.add("command-palette-item__title")
+        titleSpan.classList.add("cmdk__item-title")
         titleSpan.textContent = item.title
         li.appendChild(titleSpan)
+
+        const action = document.createElement("span")
+        action.classList.add("cmdk__item-action")
+        const kbd = document.createElement("kbd")
+        kbd.textContent = "↵"
+        action.appendChild(kbd)
+        const word = document.createElement("span")
+        word.textContent = "open"
+        action.appendChild(word)
+        li.appendChild(action)
 
         root.appendChild(li)
         this.flatItems.push({ url: item.url, kind: item.kind })
       }
+    }
+
+    if (this.flatItems.length === 0) {
+      const hasQuery = this.inputTarget.value.trim().length > 0
+      const empty    = document.createElement("li")
+      empty.classList.add("cmdk__empty")
+
+      const title = document.createElement("span")
+      title.classList.add("cmdk__empty-title")
+      title.textContent = hasQuery ? "No matches" : "Search the whole workspace"
+      empty.appendChild(title)
+
+      const body = document.createElement("span")
+      body.textContent = hasQuery
+        ? "Try a different query, or check spelling."
+        : "Chats, missions, scheduled jobs, memory notes, and installed skills."
+      empty.appendChild(body)
+
+      if (!hasQuery) {
+        const hint = document.createElement("span")
+        hint.classList.add("cmdk__empty-hint")
+        hint.textContent = "Tip: prefix a query with a kind, e.g. \"mission auth\""
+        empty.appendChild(hint)
+      }
+
+      root.appendChild(empty)
     }
 
     this.activeIndex = this.flatItems.length > 0 ? 0 : -1

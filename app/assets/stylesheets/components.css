@@ -1,52 +1,352 @@
 @layer components {
+  /* ============================================================
+     Badge — status pills. Status colors used semantically (not
+     for decoration). All-caps mono for "armed" labels.
+     ============================================================ */
   .badge {
-    --badge-background:   var(--color-canvas-sunken);
-    --badge-color:        var(--color-ink);
+    --badge-color:        var(--color-ink-soft);
+    --badge-background:   transparent;
     --badge-border-color: var(--color-rule);
-    --badge-padding:      0.125rem 0.5rem;
-    --badge-font-size:    var(--text-x-small);
-    --badge-radius:       99rem;
+
+    display:            inline-flex;
+    align-items:        center;
+    gap:                0.45ch;
+    padding-block:      0.18em;
+    padding-inline:     0.6em;
+    background:         var(--badge-background);
+    color:              var(--badge-color);
+    border:             1px solid var(--badge-border-color);
+    border-radius:      var(--radius-sm);
+    font-family:        var(--font-mono);
+    font-size:          var(--text-micro);
+    font-weight:        500;
+    text-transform:     uppercase;
+    letter-spacing:     var(--tracking-caps);
+    line-height:        1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .badge::before {
+    content: "";
+    inline-size: 0.55em;
+    block-size:  0.55em;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.85;
+  }
+
+  .badge--ok,
+  .badge--positive,
+  .badge--completed,
+  .badge--complete,
+  .badge--succeeded {
+    --badge-color:        var(--color-positive);
+    --badge-background:   var(--color-positive-wash);
+    --badge-border-color: color-mix(in oklch, var(--color-positive) 35%, transparent);
+  }
+
+  .badge--warn,
+  .badge--waiting,
+  .badge--pending,
+  .badge--dispatched,
+  .badge--dispatching,
+  .badge--reviewing {
+    --badge-color:        var(--color-waiting);
+    --badge-background:   var(--color-waiting-wash);
+    --badge-border-color: color-mix(in oklch, var(--color-waiting) 35%, transparent);
+  }
+
+  .badge--danger,
+  .badge--negative,
+  .badge--failed,
+  .badge--planning_failed,
+  .badge--cancelled {
+    --badge-color:        var(--color-negative);
+    --badge-background:   var(--color-negative-wash);
+    --badge-border-color: color-mix(in oklch, var(--color-negative) 40%, transparent);
+  }
+
+  .badge--signal,
+  .badge--running,
+  .badge--executing,
+  .badge--active {
+    --badge-color:        var(--color-signal);
+    --badge-background:   var(--color-signal-wash);
+    --badge-border-color: color-mix(in oklch, var(--color-signal) 40%, transparent);
+  }
+  .badge--running::before,
+  .badge--executing::before,
+  .badge--active::before {
+    animation: pulse-dot var(--duration-pulse) var(--ease-out-quart) infinite;
+  }
+
+  .badge--planning {
+    --badge-color:        var(--color-ink-mute);
+    --badge-background:   transparent;
+    --badge-border-color: var(--color-rule);
+  }
+
+  .badge--blocked {
+    --badge-color:        var(--color-negative);
+    --badge-background:   transparent;
+    --badge-border-color: color-mix(in oklch, var(--color-negative) 45%, transparent);
+  }
+
+  .badge--ghost {
+    --badge-color:        var(--color-ink-mute);
+    --badge-background:   transparent;
+    --badge-border-color: var(--color-rule);
+  }
+
+  @keyframes pulse-dot {
+    0%   { opacity: 0.4; transform: scale(0.85); }
+    50%  { opacity: 1;   transform: scale(1.05); }
+    100% { opacity: 0.4; transform: scale(0.85); }
+  }
+
+  /* ============================================================
+     Button — minimal primitive system. Variants set via custom
+     props; sizes via modifier classes. Mono for "operational"
+     buttons; sans for prose-like ones.
+     ============================================================ */
+  .btn {
+    --btn-background:    transparent;
+    --btn-color:         var(--color-ink);
+    --btn-border-color:  var(--color-rule);
+    --btn-padding-block: 0.5em;
+    --btn-padding-inline: 1em;
+    --btn-font-size:     var(--text-sm);
+    --btn-font-weight:   500;
+    --btn-radius:        var(--radius-sm);
 
     display:           inline-flex;
     align-items:       center;
-    gap:               var(--inline-space-half);
-    padding:           var(--badge-padding);
-    background:        var(--badge-background);
-    color:             var(--badge-color);
-    border:            1px solid var(--badge-border-color);
-    border-radius:     var(--badge-radius);
-    font-size:         var(--badge-font-size);
-    font-weight:       500;
-    line-height:       1.2;
-    text-transform:    uppercase;
-    letter-spacing:    0.02em;
+    justify-content:   center;
+    gap:               0.6ch;
+    padding-block:     var(--btn-padding-block);
+    padding-inline:    var(--btn-padding-inline);
+    background:        var(--btn-background);
+    color:             var(--btn-color);
+    border:            1px solid var(--btn-border-color);
+    border-radius:     var(--btn-radius);
+    font:              inherit;
+    font-family:       var(--font-sans);
+    font-size:         var(--btn-font-size);
+    font-weight:       var(--btn-font-weight);
+    line-height:       1.15;
+    cursor:            pointer;
+    text-decoration:   none;
+    transition:
+      background-color var(--duration-instant) var(--ease-out-quart),
+      color            var(--duration-instant) var(--ease-out-quart),
+      border-color     var(--duration-instant) var(--ease-out-quart),
+      transform        var(--duration-quick)   var(--ease-out-expo);
   }
 
-  .badge--ok {
-    --badge-background:   color-mix(in srgb, var(--color-positive) 12%, var(--color-canvas));
-    --badge-color:        color-mix(in srgb, var(--color-positive) 70%, var(--color-ink));
-    --badge-border-color: color-mix(in srgb, var(--color-positive) 30%, var(--color-rule));
+  .btn:hover {
+    background: var(--color-canvas-raise);
+    border-color: var(--color-rule-strong);
+    text-decoration: none;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    opacity: 0.4;
+    pointer-events: none;
   }
 
-  .badge--warn {
-    --badge-background:   color-mix(in srgb, var(--color-highlight) 18%, var(--color-canvas));
-    --badge-color:        color-mix(in srgb, var(--color-ink) 90%, var(--color-highlight));
-    --badge-border-color: color-mix(in srgb, var(--color-highlight) 35%, var(--color-rule));
+  .btn--primary {
+    --btn-background:   var(--color-signal);
+    --btn-color:        oklch(15% 0.01 60);
+    --btn-border-color: var(--color-signal);
+    --btn-font-weight:  600;
+  }
+  .btn--primary:hover {
+    --btn-background:   var(--color-signal-deep);
+    --btn-border-color: var(--color-signal-deep);
+    color: oklch(98% 0.005 60);
   }
 
-  .badge--danger {
-    --badge-background:   color-mix(in srgb, var(--color-negative) 12%, var(--color-canvas));
-    --badge-color:        color-mix(in srgb, var(--color-negative) 70%, var(--color-ink));
-    --badge-border-color: color-mix(in srgb, var(--color-negative) 30%, var(--color-rule));
+  .btn--ghost,
+  .btn-secondary { /* legacy alias kept until views are updated */
+    --btn-background:   transparent;
+    --btn-border-color: transparent;
+    --btn-color:        var(--color-ink-soft);
+  }
+  .btn--ghost:hover,
+  .btn-secondary:hover {
+    --btn-background:   var(--color-canvas-raise);
+    --btn-color:        var(--color-ink);
+    --btn-border-color: var(--color-rule);
   }
 
+  .btn--negative { --btn-color: var(--color-negative); }
+  .btn--negative:hover {
+    --btn-background:   var(--color-negative-wash);
+    --btn-border-color: color-mix(in oklch, var(--color-negative) 50%, transparent);
+  }
+
+  .btn--mono {
+    font-family: var(--font-mono);
+    font-size:   var(--text-xs);
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+  }
+
+  .btn--sm {
+    --btn-padding-block:  0.3em;
+    --btn-padding-inline: 0.75em;
+    --btn-font-size:      var(--text-xs);
+  }
+
+  .btn--lg {
+    --btn-padding-block:  0.7em;
+    --btn-padding-inline: 1.4em;
+    --btn-font-size:      var(--text-md);
+  }
+
+  /* ============================================================
+     Terminal-host — keeps the legacy class working; tweaked to
+     use the new tokens.
+     ============================================================ */
   .terminal-host {
     block-size:         70vh;
     inline-size:        100%;
     margin-block-start: var(--block-space);
     padding:            var(--inline-space-half);
-    background:         oklch(15% 0.01 280);
+    background:         var(--color-canvas-deepest);
+    border:             1px solid var(--color-rule);
     border-radius:      var(--radius);
     overflow:           hidden;
   }
+
+  /* ============================================================
+     Auth — sign-in / sign-up shell. Centred on the page, narrow
+     measure, mono accents. Carries the brand mark since there's
+     no navbar yet.
+     ============================================================ */
+  .auth {
+    inline-size:        min(28rem, 100vw - 2 * var(--gutter-app));
+    margin-inline:      auto;
+    margin-block:       clamp(3rem, 12vh, 8rem);
+    display:            flex;
+    flex-direction:     column;
+    gap:                var(--block-space-double);
+  }
+
+  .auth__header {
+    display:        flex;
+    flex-direction: column;
+    align-items:    flex-start;
+    gap:            0.4rem;
+  }
+  .auth__mark {
+    color: var(--color-signal);
+    inline-size: 2.6em;
+    block-size:  2.6em;
+    display: inline-flex;
+    margin-block-end: 0.4rem;
+  }
+  .auth__title {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: 600;
+    letter-spacing: var(--tracking-tight);
+  }
+  .auth__eyebrow {
+    margin: 0;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+  }
+
+  .auth__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--block-space);
+  }
+  .auth__field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .auth__label {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+  }
+  .auth__input {
+    inline-size:    100%;
+    padding-block:  0.6rem;
+    padding-inline: 0.8rem;
+    background:     var(--color-canvas-sunken);
+    border:         1px solid var(--color-rule);
+    border-radius:  var(--radius-sm);
+    color:          var(--color-ink);
+    font-family:    var(--font-mono);
+    font-size:      max(16px, var(--text-sm));
+    transition:
+      border-color var(--duration-instant) var(--ease-out-quart),
+      background-color var(--duration-instant) var(--ease-out-quart);
+  }
+  .auth__input:focus {
+    outline: var(--focus-ring-size) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+    border-color: var(--color-signal);
+    background: var(--color-canvas);
+  }
+  .auth__alert {
+    margin: 0;
+    padding-block:  0.6rem;
+    padding-inline: 0.8rem;
+    color:          var(--color-negative);
+    background:     var(--color-negative-wash);
+    border:         1px solid color-mix(in oklch, var(--color-negative) 40%, transparent);
+    border-radius:  var(--radius-sm);
+    font-size:      var(--text-sm);
+  }
+  .auth__submit {
+    margin-block-start: 0.3rem;
+    inline-size: 100%;
+  }
+  .auth__footer {
+    color:       var(--color-ink-mute);
+    font-family: var(--font-mono);
+    font-size:   var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    text-align:  center;
+    padding-block-start: var(--block-space);
+    border-block-start: 1px solid color-mix(in oklch, var(--color-rule) 50%, transparent);
+  }
+
+  /* ============================================================
+     Card-list — generic stacked list used across dashboard /
+     scheduled-jobs / mcp-servers etc. Quiet ruled rows, no boxes.
+     ============================================================ */
+  .card-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .card-list > li,
+  .card-list > .card {
+    display: flex;
+    align-items: center;
+    gap: var(--inline-space);
+    padding-block: var(--block-space-half);
+    padding-inline: var(--inline-space-half);
+    border-block-end: 1px solid var(--color-rule-soft);
+    font-size: var(--text-sm);
+  }
+  .card-list > li:last-child,
+  .card-list > .card:last-child { border-block-end: 0; }
+  .card-list > li:hover { background: color-mix(in oklch, var(--color-canvas-raise) 60%, transparent); }
 }

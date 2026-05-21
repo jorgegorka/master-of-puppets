@@ -1,86 +1,237 @@
-/* Layer order — non-negotiable. */
+/* ============================================================
+   Master of Puppets — design tokens
+   ------------------------------------------------------------
+   Strategy: Committed. One signal-amber carries identity; the
+   canvas is warm graphite (default) or paper-warm (light). All
+   neutrals are tinted toward amber by 0.005 chroma so the brand
+   colour and the surfaces feel like one material.
+
+   Tokens are layered: raw OKLCH triples → semantic aliases.
+   Themes redefine ONLY the semantic layer.
+   ============================================================ */
+
 @layer reset, base, components, modules, utilities, native, platform;
 
-/* ---------- Raw OKLCH palette (never used directly in components) ---------- */
+/* ----------------------------------------------------------
+   Raw palette (never used directly in components)
+   Hue 60 = warm amber; neutrals are tinted toward it.
+   ---------------------------------------------------------- */
 :root {
-  --lch-black:           0% 0 0;
-  --lch-white:           100% 0 0;
-  --lch-gray-deep:       18% 0.01 270;
-  --lch-gray-dark:       28% 0.012 270;
-  --lch-gray-mid:        50% 0.012 270;
-  --lch-gray-light:      75% 0.008 270;
-  --lch-gray-lighter:    90% 0.006 270;
-  --lch-gray-ghost:      96% 0.004 270;
+  /* Achromatic warm scale — never #000, never #fff */
+  --lch-graphite-deeper:  10% 0.005 60;
+  --lch-graphite-deep:    14% 0.006 60;
+  --lch-graphite:         18% 0.006 60;
+  --lch-graphite-raise:   22% 0.007 60;
+  --lch-graphite-line:    30% 0.009 60;
+  /* "mute" is the brightness floor for any text the user might need to read
+     (small caps labels, mono meta, ticker captions). It must pass WCAG AA
+     against --lch-graphite — anything dimmer belongs in --color-rule. */
+  --lch-graphite-mute:    66% 0.008 60;
+  --lch-graphite-soft:    78% 0.007 60;
+  --lch-graphite-bright:  92% 0.005 60;
 
-  --lch-indigo-deep:     32% 0.16 270;
-  --lch-indigo-medium:   55% 0.18 270;
-  --lch-indigo-light:    72% 0.12 270;
+  --lch-paper-canvas:     97% 0.008 60;
+  --lch-paper-raise:      99% 0.005 60;
+  --lch-paper-sunken:     93% 0.012 60;
+  --lch-paper-rule:       82% 0.010 60;
+  --lch-paper-line:       72% 0.010 60;
 
-  --lch-red-medium:      55% 0.22 25;
-  --lch-green-medium:    62% 0.16 145;
-  --lch-yellow-medium:   85% 0.15 90;
+  --lch-ink-deep:         16% 0.008 60;
+  --lch-ink:              22% 0.008 60;
+  --lch-ink-soft:         34% 0.008 60;
+  --lch-ink-mute:         48% 0.008 60;
+
+  /* Signal-amber — the one accent that carries identity weight */
+  --lch-signal:           76% 0.165 60;   /* canonical amber */
+  --lch-signal-deep:      62% 0.180 55;   /* armed/active */
+  --lch-signal-soft:      88% 0.085 65;   /* lifted amber for hover/wash */
+  --lch-signal-glow:      80% 0.180 60;   /* used in box-shadow for glow */
+
+  /* Status — muted complements; amber must always win the eye */
+  --lch-positive:         72% 0.125 150;  /* subdued green */
+  --lch-positive-deep:    56% 0.145 150;
+  --lch-negative:         64% 0.190  25;  /* saturated red, urgent */
+  --lch-negative-deep:    52% 0.205  25;
+  --lch-waiting:          80% 0.060  70;  /* paper-warm "in flight" */
+  --lch-info:             70% 0.110 220;  /* cool blue, used sparingly */
 }
 
-/* ---------- Semantic aliases (claude-official default) ---------- */
+/* ----------------------------------------------------------
+   Default theme — claude-official → warm graphite
+   ---------------------------------------------------------- */
 :root,
-:root[data-theme="claude-official"] {
-  --color-ink:           oklch(var(--lch-gray-deep));
-  --color-ink-light:     oklch(var(--lch-gray-dark));
-  --color-ink-lighter:   oklch(var(--lch-gray-mid));
-  --color-canvas:        oklch(var(--lch-white));
-  --color-canvas-raise:  oklch(var(--lch-gray-ghost));
-  --color-canvas-sunken: oklch(var(--lch-gray-lighter));
-  --color-rule:          oklch(var(--lch-gray-light));
-
-  --color-link:          oklch(var(--lch-indigo-medium));
-  --color-positive:      oklch(var(--lch-green-medium));
-  --color-negative:      oklch(var(--lch-red-medium));
-  --color-highlight:     oklch(var(--lch-yellow-medium));
-
-  --color-card-default:  oklch(var(--lch-indigo-light));
-}
-
-/* Light variants share the default. Dark themes invert below. */
-:root[data-theme="claude-official-light"] {
-  /* same as default for now; expand later */
-}
-
+:root[data-theme="claude-official"],
 :root[data-theme="claude-classic"],
 :root[data-theme="slate"],
 :root[data-theme="mono"] {
-  --color-ink:           oklch(var(--lch-white));
-  --color-ink-light:     oklch(var(--lch-gray-lighter));
-  --color-ink-lighter:   oklch(var(--lch-gray-light));
-  --color-canvas:        oklch(var(--lch-gray-deep));
-  --color-canvas-raise:  oklch(var(--lch-gray-dark));
-  --color-canvas-sunken: oklch(0% 0 0);
-  --color-rule:          oklch(var(--lch-gray-mid));
+  color-scheme: dark;
+
+  --color-canvas:         oklch(var(--lch-graphite));
+  --color-canvas-raise:   oklch(var(--lch-graphite-raise));
+  --color-canvas-sunken:  oklch(var(--lch-graphite-deep));
+  --color-canvas-deepest: oklch(var(--lch-graphite-deeper));
+
+  --color-ink:            oklch(var(--lch-graphite-bright));
+  --color-ink-soft:       oklch(var(--lch-graphite-soft));
+  --color-ink-mute:       oklch(var(--lch-graphite-mute));
+  --color-ink-inverted:   oklch(var(--lch-graphite-deep));
+
+  --color-rule:           oklch(var(--lch-graphite-line));
+  --color-rule-soft:      oklch(var(--lch-graphite-raise));
+  --color-rule-strong:    oklch(var(--lch-graphite-mute));
+
+  --color-signal:         oklch(var(--lch-signal));
+  --color-signal-deep:    oklch(var(--lch-signal-deep));
+  --color-signal-soft:    oklch(var(--lch-signal-soft));
+  --color-signal-wash:    color-mix(in oklch, oklch(var(--lch-signal)) 12%, transparent);
+  --color-signal-glow:    oklch(var(--lch-signal-glow) / 35%);
+
+  --color-positive:       oklch(var(--lch-positive));
+  --color-positive-wash:  color-mix(in oklch, oklch(var(--lch-positive)) 14%, transparent);
+  --color-negative:       oklch(var(--lch-negative));
+  --color-negative-wash:  color-mix(in oklch, oklch(var(--lch-negative)) 14%, transparent);
+  --color-waiting:        oklch(var(--lch-waiting));
+  --color-waiting-wash:   color-mix(in oklch, oklch(var(--lch-waiting)) 14%, transparent);
+  --color-info:           oklch(var(--lch-info));
+
+  /* Back-compat alias for files still reading --color-highlight / --color-link */
+  --color-highlight:      oklch(var(--lch-signal));
+  --color-link:           oklch(var(--lch-signal));
+  --color-card-default:   oklch(var(--lch-signal-soft));
+  --color-ink-light:      var(--color-ink-soft);
+  --color-ink-lighter:    var(--color-ink-mute);
+  --color-selected:       color-mix(in oklch, oklch(var(--lch-signal)) 18%, transparent);
+  --color-selected-dark:  oklch(var(--lch-signal-deep));
 }
 
-/* ---------- Spacing rhythm (logical) ---------- */
+/* ----------------------------------------------------------
+   Light theme — paper-warm
+   ---------------------------------------------------------- */
+:root[data-theme="claude-official-light"],
+:root[data-theme="claude-classic-light"],
+:root[data-theme="slate-light"],
+:root[data-theme="mono-light"] {
+  color-scheme: light;
+
+  --color-canvas:         oklch(var(--lch-paper-canvas));
+  --color-canvas-raise:   oklch(var(--lch-paper-raise));
+  --color-canvas-sunken:  oklch(var(--lch-paper-sunken));
+  --color-canvas-deepest: oklch(var(--lch-paper-sunken));
+
+  --color-ink:            oklch(var(--lch-ink-deep));
+  --color-ink-soft:       oklch(var(--lch-ink-soft));
+  --color-ink-mute:       oklch(var(--lch-ink-mute));
+  --color-ink-inverted:   oklch(var(--lch-paper-raise));
+
+  --color-rule:           oklch(var(--lch-paper-rule));
+  --color-rule-soft:      oklch(var(--lch-paper-sunken));
+  --color-rule-strong:    oklch(var(--lch-paper-line));
+
+  --color-signal:         oklch(58% 0.180 50);          /* deeper amber on paper */
+  --color-signal-deep:    oklch(46% 0.190 45);
+  --color-signal-soft:    oklch(82% 0.110 60);
+  --color-signal-wash:    color-mix(in oklch, oklch(70% 0.170 55) 12%, transparent);
+  --color-signal-glow:    oklch(60% 0.180 50 / 28%);
+
+  --color-positive:       oklch(48% 0.140 150);
+  --color-positive-wash:  color-mix(in oklch, oklch(48% 0.140 150) 10%, transparent);
+  --color-negative:       oklch(50% 0.195 25);
+  --color-negative-wash:  color-mix(in oklch, oklch(50% 0.195 25) 10%, transparent);
+  --color-waiting:        oklch(62% 0.090 75);
+  --color-waiting-wash:   color-mix(in oklch, oklch(62% 0.090 75) 10%, transparent);
+  --color-info:           oklch(48% 0.140 220);
+
+  --color-highlight:      var(--color-signal);
+  --color-link:           var(--color-signal);
+  --color-card-default:   var(--color-signal-soft);
+  --color-ink-light:      var(--color-ink-soft);
+  --color-ink-lighter:    var(--color-ink-mute);
+  --color-selected:       color-mix(in oklch, oklch(70% 0.170 55) 14%, transparent);
+  --color-selected-dark:  var(--color-signal-deep);
+}
+
+/* ----------------------------------------------------------
+   Accent variants — kept for the existing user_setting model,
+   but signal amber is the canonical identity. Other accents
+   re-tint the brand-mark / focus / nav indicator only.
+   ---------------------------------------------------------- */
+:root[data-accent="green"]   { --color-signal: oklch(72% 0.165 150); --color-signal-deep: oklch(58% 0.180 145); --color-signal-glow: oklch(72% 0.180 150 / 35%); --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
+:root[data-accent="red"]     { --color-signal: oklch(70% 0.190  25); --color-signal-deep: oklch(56% 0.205  25); --color-signal-glow: oklch(70% 0.200  25 / 35%); --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
+:root[data-accent="yellow"]  { --color-signal: oklch(86% 0.150  90); --color-signal-deep: oklch(72% 0.170  85); --color-signal-glow: oklch(88% 0.160  90 / 38%); --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
+:root[data-accent="violet"]  { --color-signal: oklch(70% 0.190 300); --color-signal-deep: oklch(56% 0.220 295); --color-signal-glow: oklch(70% 0.200 300 / 35%); --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
+/* indigo (legacy default) keeps the new amber to break with the SaaS-cream lane */
+
+/* ----------------------------------------------------------
+   Spacing rhythm
+   ---------------------------------------------------------- */
 :root {
   --inline-space:        1ch;
   --inline-space-half:   0.5ch;
   --inline-space-double: 2ch;
+  --inline-space-quad:   4ch;
 
   --block-space:         1rem;
   --block-space-half:    0.5rem;
   --block-space-double:  2rem;
+  --block-space-quad:    4rem;
+
+  --gutter-app:          clamp(1.25rem, 2.4vw, 2.5rem);
+  --gutter-section:      clamp(2rem, 5vw, 4rem);
+
+  --main-width:          92rem;
+  --main-width-wide:     110rem;
+  --main-width-narrow:   62rem;
 }
 
-/* ---------- Type scale ---------- */
+/* ----------------------------------------------------------
+   Type
+   ---------------------------------------------------------- */
 :root {
-  --text-xx-small: clamp(0.69rem, 0.66rem + 0.13vw, 0.75rem);
-  --text-x-small:  clamp(0.78rem, 0.74rem + 0.18vw, 0.87rem);
-  --text-small:    clamp(0.88rem, 0.84rem + 0.22vw, 1rem);
-  --text-normal:   clamp(1rem,    0.95rem + 0.25vw, 1.13rem);
-  --text-medium:   clamp(1.13rem, 1.05rem + 0.4vw,  1.32rem);
-  --text-large:    clamp(1.27rem, 1.16rem + 0.55vw, 1.55rem);
-  --text-x-large:  clamp(1.42rem, 1.27rem + 0.75vw, 1.82rem);
-  --text-xx-large: clamp(1.6rem,  1.4rem + 1vw,     2.13rem);
+  /* Font stacks. Geist is the canonical web font, loaded via
+     <link rel="stylesheet"> in application.html.erb. */
+  --font-sans:    "Geist", "Söhne", "Inter Display", "Inter", -apple-system,
+                  BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono:    "Geist Mono", "Berkeley Mono", "JetBrains Mono",
+                  "Commit Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-display: var(--font-sans);
+
+  /* Fixed scale — power-app, not fluid marketing copy.
+     Ratio ~1.22 between adjacent steps. */
+  --text-micro:   0.70rem;
+  --text-xs:      0.78rem;
+  --text-sm:      0.875rem;
+  --text-base:    1rem;
+  --text-md:      1.125rem;
+  --text-lg:      1.32rem;
+  --text-xl:      1.62rem;
+  --text-2xl:     2rem;
+  --text-3xl:     2.55rem;
+  --text-4xl:     3.4rem;
+
+  /* Back-compat aliases */
+  --text-xx-small: var(--text-micro);
+  --text-x-small:  var(--text-xs);
+  --text-small:    var(--text-sm);
+  --text-normal:   var(--text-base);
+  --text-medium:   var(--text-md);
+  --text-large:    var(--text-lg);
+  --text-x-large:  var(--text-xl);
+  --text-xx-large: var(--text-2xl);
+
+  --leading-tight:    1.15;
+  --leading-snug:     1.3;
+  --leading-normal:   1.5;
+  --leading-relaxed:  1.65;
+
+  --tracking-tight:   -0.012em;
+  --tracking-normal:  0;
+  --tracking-wide:    0.04em;
+  --tracking-caps:    0.08em;
 }
 
-/* ---------- Z-index scale ---------- */
+/* ----------------------------------------------------------
+   Z-index scale
+   ---------------------------------------------------------- */
 :root {
   --z-events-column-header: 1;
   --z-events-day-header:    3;
@@ -94,16 +245,84 @@
   --z-nav-open:             100;
 }
 
-/* ---------- Focus ring ---------- */
+/* ----------------------------------------------------------
+   Focus + radii
+   ---------------------------------------------------------- */
 :root {
-  --focus-ring-color:  var(--color-link);
-  --focus-ring-offset: 1px;
+  --focus-ring-color:  var(--color-signal);
+  --focus-ring-offset: 2px;
   --focus-ring-size:   2px;
+
+  --radius-sm:  0.25rem;
+  --radius:     0.5rem;
+  --radius-md:  0.75rem;
+  --radius-lg:  1rem;
+  --radius-pill: 99rem;
 }
 
-/* ---------- Easings ---------- */
+/* ----------------------------------------------------------
+   Motion
+   ---------------------------------------------------------- */
 :root {
-  --ease-out-expo:             cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-out-overshoot:        cubic-bezier(0.25, 1.75, 0.5, 1);
+  --ease-out-quart:      cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-out-quint:      cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-expo:       cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-quart:       cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-in-out-quint:   cubic-bezier(0.86, 0, 0.07, 1);
   --ease-out-overshoot-subtle: cubic-bezier(0.25, 1.25, 0.5, 1);
+  --ease-out-overshoot:        cubic-bezier(0.25, 1.75, 0.5, 1);
+
+  --duration-instant:  100ms;
+  --duration-quick:    180ms;
+  --duration-base:     280ms;
+  --duration-slow:     420ms;
+  --duration-pulse:    600ms;
+}
+
+/* ----------------------------------------------------------
+   Shadows — graphite gets crisper rings, paper gets soft bloom
+   ---------------------------------------------------------- */
+:root {
+  --shadow-rule:
+    inset 0 0 0 1px oklch(var(--lch-graphite-line) / 60%);
+  --shadow-pop:
+    0 1px 1px oklch(var(--lch-graphite-deeper) / 40%),
+    0 4px 12px oklch(var(--lch-graphite-deeper) / 30%),
+    0 16px 32px oklch(var(--lch-graphite-deeper) / 25%);
+  --shadow-hud:
+    0 4px 8px oklch(var(--lch-graphite-deeper) / 35%),
+    0 16px 36px oklch(var(--lch-graphite-deeper) / 45%),
+    0 32px 80px oklch(var(--lch-graphite-deeper) / 30%);
+  --shadow-glow:
+    0 0 0 1px var(--color-signal),
+    0 0 16px var(--color-signal-glow);
+}
+
+:root[data-theme*="-light"] {
+  --shadow-rule:
+    inset 0 0 0 1px oklch(var(--lch-paper-line) / 70%);
+  --shadow-pop:
+    0 1px 1px oklch(20% 0.01 60 / 8%),
+    0 4px 12px oklch(20% 0.01 60 / 10%),
+    0 16px 32px oklch(20% 0.01 60 / 10%);
+  --shadow-hud:
+    0 4px 12px oklch(20% 0.01 60 / 10%),
+    0 16px 36px oklch(20% 0.01 60 / 14%),
+    0 32px 80px oklch(20% 0.01 60 / 10%);
+  --shadow-glow:
+    0 0 0 1px var(--color-signal),
+    0 0 16px var(--color-signal-glow);
+}
+
+/* ----------------------------------------------------------
+   Reduced motion
+   ---------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-instant: 0.01ms;
+    --duration-quick:   0.01ms;
+    --duration-base:    0.01ms;
+    --duration-slow:    0.01ms;
+    --duration-pulse:   0.01ms;
+  }
 }

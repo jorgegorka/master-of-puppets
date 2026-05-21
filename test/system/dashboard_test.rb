@@ -4,7 +4,11 @@ class DashboardTest < ApplicationSystemTestCase
   test "dashboard updates when a JobRun finishes" do
     sign_in(users(:one))
     visit root_path
-    assert_text "Dashboard"
+    # The dashboard's eyebrow text ("Mission control") and the activity
+    # log section heading ("Activity") prove the page rendered before we
+    # start poking at JobRun state.
+    assert_text "Mission control"
+    assert_text "Activity"
     job_runs(:succeeded_one).update!(status: :failed)
     # Status renders inside a .badge span, which CSS upper-cases via
     # text-transform (see components.css). Capybara's assert_text matches

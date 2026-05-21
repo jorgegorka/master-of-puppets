@@ -25,14 +25,20 @@ module Message::Streamable
       messages: prompt_messages,
       tools: available_tools,
       model: model,
-      system: system_prompt
+      system: system_prompt,
+      session_context: session_context
     ) do |event|
       apply_stream_event!(event)
       broadcast_event(event)
       sse_writer&.call(event)
     end
 
-    if needs_tool_loop?
+    # The CLI provider executes its own tools and emits matching tool_result
+    # blocks inline — there is no Ruby-side tool loop to re-enter. Finalize
+    # in one pass so we don't recurse for nothing.
+    if cli_managed?
+      finalize!(usage)
+    elsif needs_tool_loop?
       run_tool_calls!
       advance!(iteration: iteration + 1, sse_writer: sse_writer)
     else
@@ -96,6 +102,25 @@ module Message::Streamable
     Llm::Client.for(provider: provider)
   end
 
+  def cli_managed?
+    provider == "claude-cli"
+  end
+
+  # Per-turn context handed to the adapter. Only Llm::ClaudeCli reads from it;
+  # the SDK adapters accept and ignore it. The `on_session_id` callback is the
+  # mechanism by which the CLI's session uuid is persisted on the first turn
+  # so subsequent turns can `--resume` instead of starting from scratch.
+  def session_context
+    {
+      chat_session_id: chat_session.id,
+      cli_session_id:  chat_session.cli_session_id,
+      on_session_id:   ->(sid) {
+        next if chat_session.cli_session_id.present?
+        chat_session.update_column(:cli_session_id, sid)
+      }
+    }
+  end
+
   # On a rate-limit retry, content_blocks may still hold half-streamed tool_use
   # blocks (with input_partial) from the prior attempt. Shipping them back to
   # the provider yields a malformed tool_use — drop them before the next call.
@@ -149,6 +174,11 @@ module Message::Streamable
 
     block["input"] = JSON.parse(block["input_partial"])
     block.delete("input_partial")
+    # In CLI mode the tool already ran inside `claude` itself — the matching
+    # tool_result block is also streaming in. Creating a :pending ToolCall
+    # here would invite the Ruby-side run_tool_calls! to re-run it.
+    return if cli_managed?
+
     ToolCall.find_or_create_by!(message: self, provider_tool_id: block["id"]) do |tc|
       tc.name   = block["name"]
       tc.source = infer_source(block["name"])

@@ -1,12 +1,26 @@
-<section id="dashboard-rollups" class="charts">
-  <div data-controller="chart"
-       data-chart-type-value="line"
-       data-chart-data-value="<%= rollup.tokens_by_day.to_json %>">
-    <canvas></canvas>
-  </div>
-  <div data-controller="chart"
-       data-chart-type-value="bar"
-       data-chart-data-value="<%= rollup.cost_by_model.to_json %>">
-    <canvas></canvas>
+<section id="dashboard-rollups" class="dashboard__section dashboard__section--quiet">
+  <header class="dashboard__section-head">
+    <h2 class="dashboard__section-title">Trends</h2>
+    <span class="dashboard__section-meta">Last 14 days</span>
+  </header>
+  <div class="rollups">
+    <figure class="rollup">
+      <figcaption class="rollup__caption">Tokens by day</figcaption>
+      <div class="rollup__canvas"
+           data-controller="chart"
+           data-chart-type-value="line"
+           data-chart-data-value="<%= rollup.tokens_by_day.to_json %>">
+        <canvas></canvas>
+      </div>
+    </figure>
+    <figure class="rollup">
+      <figcaption class="rollup__caption">Cost by model</figcaption>
+      <div class="rollup__canvas"
+           data-controller="chart"
+           data-chart-type-value="bar"
+           data-chart-data-value="<%= rollup.cost_by_model.to_json %>">
+        <canvas></canvas>
+      </div>
+    </figure>
   </div>
 </section>

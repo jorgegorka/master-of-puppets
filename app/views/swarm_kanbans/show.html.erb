@@ -1,23 +1,82 @@
-<% content_for :title, "Kanban" %>
+<% content_for :title, "Swarm" %>
 
-<section class="pad max-width-wide">
-  <h1>Kanban</h1>
+<section class="kanban-page pad-section max-width-fluid">
+  <header class="kanban-page__header">
+    <div class="kanban-page__heading">
+      <span class="kanban-page__eyebrow">Swarm board</span>
+      <h1 class="kanban-page__title">Operations</h1>
+    </div>
 
-  <div class="kanban" data-controller="kanban">
-    <% SwarmAssignment::COLUMNS.each do |col| -%>
-      <div class="kanban__column" data-kanban-state-param="<%= col %>">
-        <h2 class="kanban__column-title"><%= col.humanize %></h2>
-        <ul class="kanban__cards" data-kanban-target="column">
-          <% Array(@assignments_by_state[col]).each do |a| -%>
-            <li class="kanban__card"
-                data-assignment-id="<%= a.id %>"
-                data-mission-id="<%= a.swarm_mission_id %>">
-              <%= link_to a.task.truncate(60), swarm_mission_path(a.swarm_mission) %>
-              <small class="txt-subtle"><%= a.agent_profile.display_name %></small>
-            </li>
-          <% end -%>
-        </ul>
-      </div>
-    <% end -%>
-  </div>
+    <div class="kanban-page__legend">
+      <span class="kanban-page__stat">
+        <span class="kanban-page__stat-label">Missions</span>
+        <span class="kanban-page__stat-value nums"><%= @active_missions %></span>
+      </span>
+      <span class="kanban-page__stat">
+        <span class="kanban-page__stat-label">Assignments</span>
+        <span class="kanban-page__stat-value nums"><%= @assignment_total %></span>
+      </span>
+      <%= link_to "New mission", new_swarm_mission_path, class: "btn btn--primary btn--sm" %>
+    </div>
+  </header>
+
+  <% if @assignment_total.zero? %>
+    <section class="kanban-page__empty">
+      <p class="kanban-page__empty-eyebrow">Board empty</p>
+      <p class="kanban-page__empty-title">No active missions.</p>
+      <p class="kanban-page__empty-body">
+        Dispatch a mission and its decomposed assignments will appear here as agents pick them up.
+      </p>
+      <%= link_to "Dispatch a mission →", new_swarm_mission_path, class: "btn btn--primary" %>
+    </section>
+  <% else %>
+    <div class="kanban" data-controller="kanban">
+      <% SwarmAssignment::COLUMNS.each do |col| -%>
+        <% assignments = Array(@assignments_by_state[col]) -%>
+        <section class="kanban__column kanban__column--<%= col %>" data-kanban-state-param="<%= col %>">
+          <header class="kanban__column-head">
+            <h2 class="kanban__column-title">
+              <span class="kanban__column-dot kanban__column-dot--<%= col %>" aria-hidden="true"></span>
+              <%= col.humanize %>
+            </h2>
+            <span class="kanban__column-count nums"><%= assignments.size %></span>
+          </header>
+          <ol class="kanban__cards" data-kanban-target="column">
+            <% assignments.each do |a| -%>
+              <li class="kanban__card kanban__card--<%= col %>"
+                  data-assignment-id="<%= a.id %>"
+                  data-mission-id="<%= a.swarm_mission_id %>">
+                <header class="kanban__card-head">
+                  <span class="kanban__card-id">A-<%= a.id.to_s.rjust(4, "0") %></span>
+                  <span class="kanban__card-mission">M-<%= a.swarm_mission_id.to_s.rjust(3, "0") %></span>
+                  <time class="kanban__card-time nums"
+                        datetime="<%= a.updated_at.iso8601 %>"
+                        title="<%= a.updated_at.iso8601 %>">
+                    <%= time_ago_in_words(a.updated_at).sub("about ", "").sub(" minutes", "m").sub(" hours", "h").sub(" days", "d").sub("less than a m", "<1m") %>
+                  </time>
+                </header>
+                <%= link_to swarm_mission_path(a.swarm_mission), class: "kanban__card-link" do %>
+                  <p class="kanban__card-task"><%= a.task.to_s.truncate(140) %></p>
+                <% end %>
+                <footer class="kanban__card-foot">
+                  <span class="kanban__card-agent">
+                    <span class="kanban__card-agent-dot kanban__card-agent-dot--<%= a.agent_profile.status %>" aria-hidden="true"></span>
+                    <%= a.agent_profile.display_name %>
+                  </span>
+                  <span class="kanban__card-mission-title txt-mute">
+                    <%= a.swarm_mission.title.to_s.truncate(40) %>
+                  </span>
+                </footer>
+              </li>
+            <% end -%>
+            <% if assignments.empty? -%>
+              <li class="kanban__column-empty">
+                Nothing <%= col == "completed" ? "yet" : "here" %>
+              </li>
+            <% end -%>
+          </ol>
+        </section>
+      <% end -%>
+    </div>
+  <% end %>
 </section>
