@@ -149,8 +149,23 @@
       "user_input": "WorkspacePath.resolve(:root => \".\", :raw => input.fetch(\"path\")).absolute.dirname.join(\".#{WorkspacePath.resolve(:root => \".\", :raw => input.fetch(\"path\")).absolute.basename}.#{SecureRandom.hex(4)}.tmp\")",
       "confidence": "Medium",
       "note": "File path is user-influenced but every call site routes it through WorkspacePath.resolve first (see app/models/workspace_path.rb). That guard enforces an allowlist of workspace roots, rejects null bytes, backslashes, and absolute paths, and runs both a textual cleanpath check and a realpath check (catches symlinks pointing outside the workspace). The string Brakeman sees here is already canonicalized and proven to live under the configured workspace root."
+    },
+    {
+      "warning_type": "Mass Assignment",
+      "warning_code": 105,
+      "fingerprint": "7c14eefcc9ce82ff886cec2299f1c30a1199516f43bd57dccf10ad2ca4fdbdb6",
+      "check_name": "PermitAttributes",
+      "message": "Potentially dangerous key allowed for mass assignment",
+      "file": "app/controllers/agent_profiles_controller.rb",
+      "line": 47,
+      "link": "https://brakemanscanner.org/docs/warning_types/mass_assignment/",
+      "code": "params.require(:agent_profile).permit(:slug, :display_name, :role, :model, :provider, :cwd, :enabled, :specialties => ([]), :avoid_tasks => ([]), :skill_ids => ([]))",
+      "render_path": null,
+      "user_input": ":role",
+      "confidence": "Medium",
+      "note": "Brakeman heuristic flags any permitted :role param assuming authorization semantics (admin/member). Here AgentProfile#role is a descriptive free-text field (e.g. \"Backend Developer\") shown to the LLM in the conductor prompt — it does NOT gate any privilege. Authorization on this controller is enforced by before_action :require_admin (line 2 / require_admin private method) which 403s any non-admin caller before strong params runs."
     }
   ],
-  "updated": "2026-05-16 19:02:45 +0200",
+  "updated": "2026-05-21 11:00:00 +0200",
   "brakeman_version": "8.0.4"
 }

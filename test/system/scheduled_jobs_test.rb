@@ -18,18 +18,24 @@ class ScheduledJobsTest < ApplicationSystemTestCase
     fill_in "Prompt", with: "Hi"
     click_on "Create"
 
-    assert_text "Job scheduled."
+    # ScheduledJobsController#create redirects to the job's show page; the
+    # application layout intentionally doesn't render flash globally
+    # (individual settings views inline it). Assert against the show page's
+    # own content instead so the test stays decoupled from flash plumbing.
+    assert_text "Daily summary"
+    assert_text "0 9 * * *"
 
     # Drain the queue around the "Run now" click so RunnerJob#perform runs
     # synchronously and the JobRun reaches :succeeded before we assert.
+    # Status renders inside a .badge span which CSS upper-cases — assert
+    # the visible "SUCCEEDED", not the raw "succeeded".
     perform_enqueued_jobs do
       click_on "Run now"
-      assert_text "Run queued."
-      using_wait_time(5) { assert_text "succeeded" }
+      using_wait_time(5) { assert_text "SUCCEEDED" }
     end
 
     visit root_path  # dashboard
     assert_text "Daily summary"
-    assert_text "succeeded"
+    assert_text "SUCCEEDED"
   end
 end
