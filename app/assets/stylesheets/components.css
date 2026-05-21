@@ -157,14 +157,14 @@
 
   .btn--primary {
     --btn-background:   var(--color-signal);
-    --btn-color:        oklch(15% 0.01 60);
+    --btn-color:        var(--color-signal-ink);
     --btn-border-color: var(--color-signal);
     --btn-font-weight:  600;
   }
   .btn--primary:hover {
     --btn-background:   var(--color-signal-deep);
     --btn-border-color: var(--color-signal-deep);
-    color: oklch(98% 0.005 60);
+    color: var(--color-canvas);
   }
 
   .btn--ghost,
@@ -184,6 +184,20 @@
   .btn--negative:hover {
     --btn-background:   var(--color-negative-wash);
     --btn-border-color: color-mix(in oklch, var(--color-negative) 50%, transparent);
+  }
+
+  /* Destructive — solid burgundy fill. Reserved for cancel,
+     kill, delete, and other actions that destroy state. The
+     consequence should read in the colour alone. */
+  .btn--destructive {
+    --btn-background:   var(--color-burgundy);
+    --btn-color:        oklch(98% 0.010 20);
+    --btn-border-color: var(--color-burgundy);
+    --btn-font-weight:  600;
+  }
+  .btn--destructive:hover {
+    --btn-background:   var(--color-burgundy-deep);
+    --btn-border-color: var(--color-burgundy-deep);
   }
 
   .btn--mono {

@@ -1,42 +1,80 @@
 <% content_for :title, "Memory" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1>Memory</h1>
-    <%= link_to "Files", files_path, class: "btn" if respond_to?(:files_path) %>
+<section class="workbench">
+  <header class="atelier-head atelier-head--rule">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <span>Workbench / Memory</span>
+        <span>·</span>
+        <span>$MOP_HOME/memory</span>
+      </p>
+      <h1 class="atelier-head__title">Memory</h1>
+    </div>
+    <div class="atelier-head__actions">
+      <% if respond_to?(:files_path) %>
+        <%= link_to "Workspace files →", files_path, class: "btn btn--ghost btn--mono btn--sm" %>
+      <% end %>
+    </div>
   </header>
 
-  <%= form_with url: memory_searches_path, method: :post, local: true, class: "pad-block" do |f| %>
-    <%= f.search_field :query, placeholder: "Search memory…", "aria-label": "Search memory" %>
-    <%= f.submit "Search" %>
-  <% end %>
+  <div class="browser">
+    <aside class="browser__tree" aria-label="Memory tree">
+      <div class="browser__tree-head">
+        <span class="index-mark">01</span>
+        <span>Tree</span>
+      </div>
 
-  <div class="grid grid-cols-2 gap">
-    <aside aria-label="Memory tree">
-      <h2 class="txt-small">Tree</h2>
-      <% if @tree.empty? %>
-        <p class="txt-subtle">No notes yet.</p>
-      <% else %>
-        <ul class="flex flex-column gap-quarter">
-          <%= render partial: "memory/node", collection: @tree, as: :node %>
-        </ul>
+      <%= form_with url: memory_searches_path, method: :post, local: true, class: "browser__tree-form" do |f| %>
+        <%= f.search_field :query, placeholder: "Search memory…", "aria-label": "Search memory" %>
+        <%= f.submit "Search" %>
       <% end %>
+
+      <div class="browser__tree-body">
+        <% if @tree.empty? %>
+          <p class="workbench__empty" style="padding-block: 0.6rem;">No notes yet.</p>
+        <% else %>
+          <ul class="tree">
+            <%= render partial: "memory/node", collection: @tree, as: :node %>
+          </ul>
+        <% end %>
+      </div>
     </aside>
 
-    <aside aria-label="Recently changed">
-      <h2 class="txt-small">Recently changed</h2>
-      <% if @files.empty? %>
-        <p class="txt-subtle">Nothing indexed yet.</p>
-      <% else %>
-        <ul class="flex flex-column gap-quarter">
-          <% @files.each do |file| %>
-            <li>
-              <%= link_to file.title.presence || file.path, memory_file_path(file.path) %>
-              <span class="txt-subtle txt-x-small">· <%= file.path %></span>
-            </li>
-          <% end %>
-        </ul>
-      <% end %>
-    </aside>
+    <section class="browser__content" aria-label="Recently changed">
+      <header class="browser__content-head">
+        <span class="browser__breadcrumb browser__breadcrumb--brass">
+          <span>memory</span>
+          <span class="browser__breadcrumb-sep">/</span>
+          <span class="browser__breadcrumb-current">recently changed</span>
+        </span>
+        <span class="browser__breadcrumb-meta">
+          <%= pluralize(@files.size, "file") %>
+        </span>
+      </header>
+
+      <div class="browser__body">
+        <% if @files.empty? %>
+          <p class="workbench__empty">Nothing indexed yet.</p>
+        <% else %>
+          <ul class="atelier-manifest atelier-manifest--soft">
+            <% @files.each_with_index do |file, idx| %>
+              <li class="atelier-manifest__row">
+                <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+                <span class="routing-id">M-<%= sprintf("%04d", file.id) %></span>
+                <%= link_to memory_file_path(file.path), class: "atelier-manifest__primary" do %>
+                  <%= file.title.presence || file.path %>
+                <% end %>
+                <span class="atelier-manifest__cell atelier-manifest__cell--mute">
+                  <%= file.path %>
+                </span>
+                <span class="atelier-manifest__cell">
+                  <%= number_to_human_size(file.byte_size) %>
+                </span>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+      </div>
+    </section>
   </div>
 </section>

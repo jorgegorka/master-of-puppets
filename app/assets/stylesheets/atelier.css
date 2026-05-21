@@ -1,0 +1,940 @@
+@layer components {
+  /* ============================================================
+     Atelier — structural primitives for the specimen-console.
+     ------------------------------------------------------------
+     Material-first components: routing lines, instrument strips,
+     split-edge compositions, specimen tags, routing IDs. These
+     are deliberately small. Compose them; do not nest them.
+     ============================================================ */
+
+  /* ---------- Routing line ----------
+     A precise steel hairline. The default is structural, the
+     --traced variant carries a slow cyan circuit pulse from end
+     to end, the --vertical variant is the hard edge between
+     carbon and porcelain bands. */
+  .routing-line {
+    position:     relative;
+    block-size:   1px;
+    inline-size:  100%;
+    background:   var(--color-steel-soft);
+    overflow:     hidden;
+  }
+  .routing-line--strong { background: var(--color-steel); block-size: 1px; }
+  .routing-line--vertical {
+    inline-size:  1px;
+    block-size:   100%;
+  }
+  .routing-line--traced::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inline-size: 24%;
+    background: linear-gradient(
+      to right,
+      transparent 0%,
+      var(--color-signal-trace) 45%,
+      var(--color-signal) 50%,
+      var(--color-signal-trace) 55%,
+      transparent 100%
+    );
+    box-shadow: 0 0 8px var(--color-signal-glow);
+    animation: routing-trace 5.2s var(--ease-in-out-quint) infinite;
+  }
+  @keyframes routing-trace {
+    0%   { transform: translateX(-110%); opacity: 0; }
+    8%   { opacity: 1; }
+    50%  { opacity: 1; }
+    92%  { opacity: 0.6; }
+    100% { transform: translateX(420%); opacity: 0; }
+  }
+
+  /* ---------- Routing ID ----------
+     The "A-0042 / M-0007" instrument-style identifier. Monospace,
+     tabular, with a subtle etched underline; etching swaps to
+     cyan when the row is live. */
+  .routing-id {
+    display:        inline-flex;
+    align-items:    baseline;
+    gap:            0;
+    padding-block:  0.18em 0.22em;
+    padding-inline: 0.5ch;
+    color:          var(--color-ink-mute);
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    font-weight:    500;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+    border-block-end: 1px solid var(--color-steel-soft);
+    white-space:    nowrap;
+  }
+  .routing-id--live {
+    color: var(--color-signal);
+    border-block-end-color: var(--color-signal);
+  }
+  .routing-id--carbon {
+    color: var(--color-signal);
+    border-block-end-color: color-mix(in oklch, var(--color-signal) 60%, transparent);
+  }
+
+  /* ---------- Index mark ----------
+     Tabular two-digit ordinal: "01", "02". Mono, raised eyebrow
+     above an item. Lives at the start of a row to anchor the
+     reader's eye. */
+  .index-mark {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    color:          var(--color-ink-mute);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    font-variant-numeric: tabular-nums;
+    display:        inline-flex;
+    align-items:    center;
+    gap:            0.5ch;
+    line-height:    1;
+  }
+  .index-mark::before {
+    content: "";
+    inline-size: 1ch;
+    block-size: 1px;
+    background: var(--color-steel-soft);
+    margin-block-end: 1px;
+  }
+
+  /* ---------- Specimen tag ----------
+     Two-part labeled chip: tiny mono caps label + value. Reads
+     like a label on a swatch. Does NOT have rounded corners.
+     Used for provider/model/role/etc. */
+  .specimen-tag {
+    display:           inline-grid;
+    grid-template-columns: auto auto;
+    align-items:       stretch;
+    border:            1px solid var(--color-rule);
+    line-height:       1;
+    font-family:       var(--font-mono);
+    font-size:         var(--text-micro);
+    white-space:       nowrap;
+  }
+  .specimen-tag__label {
+    padding-block:   0.32em;
+    padding-inline:  0.55em;
+    background:      var(--color-canvas-sunken);
+    color:           var(--color-ink-mute);
+    text-transform:  uppercase;
+    letter-spacing:  var(--tracking-caps);
+    border-inline-end: 1px solid var(--color-rule);
+  }
+  .specimen-tag__value {
+    padding-block:   0.32em;
+    padding-inline:  0.55em;
+    color:           var(--color-ink);
+    font-weight:     500;
+    font-variant-numeric: tabular-nums;
+  }
+  .specimen-tag--signal .specimen-tag__value { color: var(--color-signal); }
+  .specimen-tag--brass  .specimen-tag__value { color: var(--color-brass); }
+
+  /* ---------- Instrument strip ----------
+     A horizontal row of calibration cells. Each cell is a label
+     over a tabular number. Cells are divided by steel rules.
+     Used wherever the eye needs to scan a fleet of operational
+     numbers at once. */
+  .instrument-strip {
+    display:       flex;
+    flex-wrap:     wrap;
+    align-items:   stretch;
+    margin:        0;
+    padding:       0;
+    border-block:  var(--hairline);
+    background:    color-mix(in oklch, var(--color-canvas-sunken) 30%, transparent);
+  }
+  .instrument-strip__cell {
+    display:        flex;
+    flex-direction: column;
+    justify-content: center;
+    gap:            0.25rem;
+    padding-block:  0.7rem;
+    padding-inline: 1.1rem;
+    border-inline-start: var(--hairline);
+    min-inline-size: 9ch;
+    flex:           1 1 auto;
+  }
+  .instrument-strip__cell:first-child { border-inline-start: 0; }
+  .instrument-strip__cell dt,
+  .instrument-strip__label {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+    margin:         0;
+    line-height:    1;
+  }
+  .instrument-strip__cell dd,
+  .instrument-strip__value {
+    margin:        0;
+    font-family:   var(--font-mono);
+    font-size:     var(--text-lg);
+    font-weight:   500;
+    color:         var(--color-ink);
+    line-height:   1;
+    font-variant-numeric: tabular-nums;
+    display:       inline-flex;
+    align-items:   baseline;
+    gap:           0.4ch;
+  }
+  .instrument-strip__cell--signal dd,
+  .instrument-strip__cell--signal .instrument-strip__value {
+    color: var(--color-signal);
+  }
+  .instrument-strip__cell--brass dd,
+  .instrument-strip__cell--brass .instrument-strip__value {
+    color: var(--color-brass);
+  }
+  .instrument-strip__suffix {
+    color: var(--color-ink-mute);
+    font-weight: 400;
+    font-size: 0.6em;
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    align-self: baseline;
+  }
+
+  /* ---------- Split edge ----------
+     Carbon and porcelain meeting on a hard vertical edge. Used
+     for hero compositions; the porcelain side carries a slight
+     paper-edge highlight along the meeting line. Collapses to
+     vertical stack under 60rem. */
+  .split-edge {
+    display:               grid;
+    grid-template-columns: 1fr 1px 1fr;
+    gap:                   0;
+    isolation:             isolate;
+    overflow:              hidden;
+    border-block:          var(--hairline);
+  }
+  .split-edge__carbon {
+    background:            var(--color-carbon);
+    color:                 oklch(94% 0.006 245);
+    padding-block:         clamp(2rem, 4vw, 3.5rem);
+    padding-inline:        clamp(1.5rem, 3vw, 2.5rem);
+    position:              relative;
+  }
+  .split-edge__porcelain {
+    background:            var(--color-porcelain);
+    color:                 var(--color-ink);
+    padding-block:         clamp(2rem, 4vw, 3.5rem);
+    padding-inline:        clamp(1.5rem, 3vw, 2.5rem);
+    position:              relative;
+  }
+  .split-edge__seam {
+    background: linear-gradient(
+      to bottom,
+      var(--color-steel-soft),
+      var(--color-steel),
+      var(--color-steel-soft)
+    );
+    inline-size: 1px;
+    /* The mounting bolt: a tiny brass dot mid-seam, like the rivet
+       holding two material sheets together. */
+    position: relative;
+  }
+  .split-edge__seam::before,
+  .split-edge__seam::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    inline-size: 5px;
+    block-size: 5px;
+    background: var(--color-brass);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px color-mix(in oklch, var(--color-brass-deep) 60%, transparent);
+  }
+  .split-edge__seam::before { inset-block-start: 12%; }
+  .split-edge__seam::after  { inset-block-end:  12%; }
+
+  /* Carbon-side coordinate marks — etched along the bottom edge
+     like an instrument scale. Cosmetic, but reinforces the
+     "machined plate" reading. */
+  .split-edge__carbon::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    block-size: 8px;
+    background-image: repeating-linear-gradient(
+      to right,
+      transparent 0,
+      transparent calc(2ch - 1px),
+      color-mix(in oklch, var(--color-steel-soft) 50%, transparent) calc(2ch - 1px),
+      color-mix(in oklch, var(--color-steel-soft) 50%, transparent) 2ch
+    );
+    mask-image: linear-gradient(to bottom, transparent 0%, black 100%);
+    pointer-events: none;
+  }
+
+  @media (max-width: 60rem) {
+    .split-edge {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1px auto;
+    }
+    .split-edge__seam {
+      inline-size: 100%;
+      block-size: 1px;
+      background: linear-gradient(
+        to right,
+        var(--color-steel-soft),
+        var(--color-steel),
+        var(--color-steel-soft)
+      );
+    }
+    .split-edge__seam::before,
+    .split-edge__seam::after {
+      inset-inline-start: auto;
+      inset-block-start: 50%;
+      transform: translateY(-50%);
+    }
+    .split-edge__seam::before { inset-inline-start: 12%; }
+    .split-edge__seam::after  { inset-inline-end:  12%; }
+  }
+
+  /* ---------- Atelier panel ----------
+     A material-feeling section wrapper. Uses the etched shadow
+     so the surface reads like a milled plate, not a box. No
+     border-radius; this is intentional. */
+  .atelier-panel {
+    position:    relative;
+    background:  var(--color-canvas-raise);
+    border:      1px solid var(--color-rule);
+    box-shadow:  var(--shadow-etched);
+  }
+  .atelier-panel--sunken {
+    background: var(--color-canvas-sunken);
+  }
+  .atelier-panel__head {
+    display:           grid;
+    grid-template-columns: 1fr auto;
+    align-items:       baseline;
+    gap:               1.5ch;
+    padding-block:     0.65rem;
+    padding-inline:    1.1rem;
+    border-block-end:  var(--hairline);
+    background:        color-mix(in oklch, var(--color-canvas) 50%, transparent);
+  }
+  .atelier-panel__title {
+    margin:        0;
+    font-family:   var(--font-mono);
+    font-size:     var(--text-xs);
+    font-weight:   500;
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:         var(--color-ink-soft);
+    display:       inline-flex;
+    align-items:   center;
+    gap:           0.7ch;
+  }
+  .atelier-panel__meta {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+  .atelier-panel__body {
+    padding-block:  0.8rem;
+    padding-inline: 1.1rem;
+  }
+  .atelier-panel__body--flush { padding: 0; }
+
+  /* ---------- Atelier head ----------
+     The canonical page-shell header. One milled plate at the top
+     of every surface: optional chrome row (routing-id + meta),
+     headline column (eyebrow + title + caption), action cluster
+     to the inline-end, and an optional instrument-strip slot
+     below the title. Subsumes the per-feature command-panel,
+     workbench__head, and console-head variants.
+
+     Configure via custom properties:
+       --head-title-size       default text-2xl; --lg → text-3xl
+       --head-padding-end      bottom padding before the hairline
+       --head-gap              gap between chrome / main / instruments
+       --head-caption-max      caption max-inline-size (default 60ch)
+  */
+  .atelier-head {
+    --head-title-size:    var(--text-2xl);
+    --head-padding-start: 0;
+    --head-padding-end:   var(--block-space);
+    --head-margin-end:    0;
+    --head-gap:           var(--block-space-half);
+    --head-caption-max:   60ch;
+
+    /* Simple shape — heading | actions, one grid row. The most
+       common case: no chrome row, no instrument strip. */
+    display:              grid;
+    grid-template-columns: 1fr auto;
+    align-items:          end;
+    gap:                  1.5ch;
+    padding-block-start:  var(--head-padding-start);
+    padding-block-end:    var(--head-padding-end);
+    margin-block-end:     var(--head-margin-end);
+    border-block-end:     var(--hairline);
+  }
+  /* Rich shape — when an explicit __main child is present, the
+     outer head becomes a flex column so __chrome can sit above
+     and __instruments / __circuit can sit below. */
+  .atelier-head:has(> .atelier-head__main) {
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--head-gap);
+  }
+  .atelier-head__main {
+    display:        grid;
+    grid-template-columns: 1fr auto;
+    align-items:    end;
+    gap:            1.5ch;
+    min-inline-size: 0;
+  }
+
+  .atelier-head--lg {
+    --head-title-size:    var(--text-3xl);
+    --head-padding-start: var(--block-space);
+  }
+
+  /* Routing-id sized for the chrome row — slightly larger than the
+     default routing-id, with a calmer underline. */
+  .atelier-head__id {
+    font-size:     var(--text-sm);
+    padding-block: 0.18em 0.22em;
+  }
+
+  /* Optional pre-title chrome — routing-id + signal-lamp + meta. */
+  .atelier-head__chrome {
+    display:        flex;
+    align-items:    center;
+    gap:            1.2ch;
+    flex-wrap:      wrap;
+  }
+  .atelier-head__chrome-meta {
+    margin-inline-start: auto;
+    display:        inline-flex;
+    align-items:    center;
+    gap:            1.2ch;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The headline row — heading on the inline-start, actions inline-end. */
+  .atelier-head__main {
+    display:        grid;
+    grid-template-columns: 1fr auto;
+    align-items:    end;
+    gap:            1.5ch;
+  }
+
+  .atelier-head__heading {
+    display:        flex;
+    flex-direction: column;
+    gap:            0.5rem;
+    min-inline-size: 0;
+  }
+
+  .atelier-head__eyebrow {
+    margin:         0;
+    display:        inline-flex;
+    align-items:    baseline;
+    gap:            0.8ch;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Opt-in 2ch rule prefix in front of the eyebrow — the workbench
+     surfaces (terminals, memory, files, skills) use this to read
+     as a small instrument label, not a breadcrumb. */
+  .atelier-head--rule .atelier-head__eyebrow::before {
+    content:      "";
+    inline-size:  2ch;
+    block-size:   1px;
+    background:   var(--color-steel-soft);
+  }
+  .atelier-head__eyebrow-link {
+    color:           var(--color-ink-mute);
+    text-decoration: none;
+  }
+  .atelier-head__eyebrow-link:hover {
+    color:           var(--color-ink-soft);
+    text-decoration: none;
+  }
+  .atelier-head__eyebrow-sep {
+    color: var(--color-rule-strong);
+  }
+
+  .atelier-head__title {
+    margin:         0;
+    display:        inline-flex;
+    align-items:    baseline;
+    gap:            1ch;
+    flex-wrap:      wrap;
+    font-family:    var(--font-display);
+    font-size:      var(--head-title-size);
+    font-weight:    600;
+    line-height:    var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+    color:          var(--color-ink);
+    word-break:     break-word;
+  }
+  /* Inline routing-id within the title — keeps the heading weight
+     off the identifier without breaking baseline alignment. */
+  .atelier-head__title-id {
+    font-weight: 500;
+  }
+
+  /* Sub-line beneath the title. Two flavors:
+       __caption — 60ch, ink-soft, sm; the default. Used for short
+                  explanatory sentences and breadcrumb context.
+       __goal    — 78ch, ink-soft, md; used by mission/agent surfaces
+                  where the heading is paired with a paragraph-length
+                  goal statement. */
+  .atelier-head__caption {
+    margin:          0;
+    color:           var(--color-ink-soft);
+    font-size:       var(--text-sm);
+    max-inline-size: var(--head-caption-max);
+  }
+  .atelier-head__caption code {
+    background:     var(--color-canvas-sunken);
+    border:         1px solid var(--color-rule);
+    padding-inline: 0.4ch;
+    padding-block:  0.05em;
+    font-size:      0.95em;
+    color:          var(--color-ink);
+  }
+  .atelier-head__goal {
+    margin:          0;
+    color:           var(--color-ink-soft);
+    font-size:       var(--text-md);
+    line-height:     var(--leading-normal);
+    max-inline-size: 78ch;
+  }
+
+  .atelier-head__actions {
+    display:         inline-flex;
+    align-items:     center;
+    gap:             0.6ch;
+    flex-wrap:       wrap;
+    justify-self:    end;
+    justify-content: flex-end;
+  }
+
+  /* Optional instrument-strip slot below the title. Bleeds to the
+     page gutter so the strip reads edge-to-edge of the surface. */
+  .atelier-head__instruments {
+    margin-block-start: var(--block-space);
+    margin-inline:      calc(-1 * var(--gutter-app));
+    border-block-start: var(--hairline);
+    border-block-end:   var(--hairline);
+    background:         color-mix(in oklch, var(--color-canvas-sunken) 30%, transparent);
+  }
+  .atelier-head__instruments .instrument-strip__cell {
+    padding-inline: var(--gutter-app);
+  }
+
+  /* Live trace under a head — pairs with .routing-line--traced. */
+  .atelier-head__circuit {
+    margin-block-start: var(--block-space);
+  }
+
+  @media (max-width: 48rem) {
+    .atelier-head__main {
+      grid-template-columns: 1fr;
+      align-items: start;
+    }
+    .atelier-head__actions {
+      justify-content: flex-start;
+      justify-self: start;
+    }
+  }
+
+  /* ---------- Atelier dl ----------
+     Canonical key/value sheet. Two columns on a steel-ruled grid:
+     mono-caps terms on the inline-start, ink-bodied definitions
+     on the inline-end. Subsumes the per-feature console-dl
+     (controls.css) and specimen-sheet (swarm.css) variants.
+
+     Configure via custom properties:
+       --dl-col-term         term column width (default max-content)
+       --dl-term-bg          background tint behind dt cells
+       --dl-row-border       inter-row hairline
+       --dl-padding-block    cell block padding
+       --dl-padding-inline   cell inline padding
+
+     Use the __field wrapper (display: contents) to group a dt+dd
+     pair under a semantic <div> without breaking the grid. */
+  .atelier-dl {
+    --dl-col-term:        max-content;
+    --dl-term-bg:         color-mix(in oklch, var(--color-canvas-sunken) 40%, transparent);
+    --dl-row-border:      var(--hairline);
+    --dl-padding-block:   0.55rem;
+    --dl-padding-inline:  0.6rem;
+
+    margin:  0;
+    display: grid;
+    grid-template-columns: var(--dl-col-term) 1fr;
+    gap:     0;
+    border-block-start: var(--hairline);
+  }
+  .atelier-dl > dt,
+  .atelier-dl__field > dt {
+    margin:            0;
+    padding-block:     var(--dl-padding-block);
+    padding-inline:    var(--dl-padding-inline) 1ch;
+    font-family:       var(--font-mono);
+    font-size:         var(--text-micro);
+    text-transform:    uppercase;
+    letter-spacing:    var(--tracking-caps);
+    color:             var(--color-ink-mute);
+    border-block-end:  var(--dl-row-border);
+    background:        var(--dl-term-bg);
+    align-self:        baseline;
+  }
+  .atelier-dl > dd,
+  .atelier-dl__field > dd {
+    margin:            0;
+    padding-block:     var(--dl-padding-block);
+    padding-inline:    var(--dl-padding-inline);
+    color:             var(--color-ink);
+    font-size:         var(--text-sm);
+    border-block-end:  var(--dl-row-border);
+    font-variant-numeric: tabular-nums;
+    word-break:        break-word;
+    overflow-wrap:     anywhere;
+  }
+  .atelier-dl > dd .mono-cell,
+  .atelier-dl__field > dd .mono-cell {
+    max-inline-size: 100%;
+  }
+  /* Semantic grouping wrapper — keeps the grid layout because
+     display:contents removes the div from the layout tree. */
+  .atelier-dl__field {
+    display: contents;
+  }
+
+  /* "Printed" preset — wider fixed-width term column, no tint on
+     terms, softer inter-row rules. The original specimen-sheet
+     (agent-profile) feel: reads like a printed datasheet rather
+     than a software detail panel. */
+  .atelier-dl--printed {
+    --dl-col-term:        18ch;
+    --dl-term-bg:         transparent;
+    --dl-padding-block:   0.7rem;
+    --dl-padding-inline:  0.2rem;
+    --dl-row-border:      1px solid color-mix(in oklch, var(--color-steel-soft) 40%, transparent);
+  }
+  /* On a printed sheet, the last row drops its bottom border so
+     the dl reads as a closed block without doubling the bottom rule. */
+  .atelier-dl--printed > .atelier-dl__field:last-of-type > dt,
+  .atelier-dl--printed > .atelier-dl__field:last-of-type > dd,
+  .atelier-dl--printed > dt:nth-last-of-type(1),
+  .atelier-dl--printed > dd:last-of-type {
+    border-block-end: 0;
+  }
+  .atelier-dl--printed {
+    border-block-end: var(--hairline);
+  }
+
+  /* dd value sub-variants */
+  .atelier-dl__value--mono {
+    font-family: var(--font-mono);
+    font-size:   var(--text-xs);
+  }
+  .atelier-dl__value--empty {
+    color:      var(--color-ink-mute);
+    font-style: italic;
+  }
+
+  /* On narrow viewports the two columns collapse so each term sits
+     directly above its definition with the inter-cell border
+     suppressed — reads as a single ruled list. */
+  @media (max-width: 48rem) {
+    .atelier-dl { grid-template-columns: 1fr; }
+    .atelier-dl > dt,
+    .atelier-dl__field > dt {
+      border-block-end:   0;
+      padding-block-end:  0.15rem;
+    }
+    .atelier-dl > dd,
+    .atelier-dl__field > dd {
+      padding-block-start: 0;
+    }
+  }
+
+  /* ---------- Atelier manifest ----------
+     Canonical steel-ruled row list. The shape every "list of named
+     things" surface converged on: a flex-column ul with a top
+     hairline; each row is a grid with index / routing-id / primary
+     label / meta cells / actions; hairline divider between rows;
+     hover wash. Subsumes the per-feature chat-manifest (chat.css),
+     manifest (controls.css), specimen-row-list (workspace.css),
+     and specimen-sheet__list (dashboard.css).
+
+     Configure via custom properties:
+       --manifest-columns         grid-template-columns for rows
+       --manifest-row-padding     row block padding
+       --manifest-row-inline-pad  row inline padding
+       --manifest-row-gap         gap between row cells
+       --manifest-row-border      inter-row border
+       --manifest-row-hover-bg    row hover background
+       --manifest-text-size       row text size
+       --manifest-top-border      top edge border of the list
+
+     Per-list column templates are set by surface modifiers
+     (.atelier-manifest--jobs, --runs, --mcp, --tokens, etc.) in
+     the consuming feature CSS. */
+  .atelier-manifest {
+    --manifest-columns:        auto auto 1fr auto auto;
+    --manifest-row-padding:    0.65rem;
+    --manifest-row-inline-pad: 0.2rem;
+    --manifest-row-gap:        1.2ch;
+    --manifest-row-border:     var(--hairline);
+    --manifest-row-hover-bg:   color-mix(in oklch, var(--color-canvas-raise) 55%, transparent);
+    --manifest-text-size:      var(--text-sm);
+    --manifest-top-border:     var(--hairline);
+
+    list-style:        none;
+    margin:            0;
+    padding:           0;
+    display:           flex;
+    flex-direction:    column;
+    border-block-start: var(--manifest-top-border);
+  }
+
+  .atelier-manifest__row {
+    display:           grid;
+    grid-template-columns: var(--manifest-columns);
+    align-items:       center;
+    gap:               var(--manifest-row-gap);
+    padding-block:     var(--manifest-row-padding);
+    padding-inline:    var(--manifest-row-inline-pad);
+    border-block-end:  var(--manifest-row-border);
+    font-size:         var(--manifest-text-size);
+    color:             var(--color-ink);
+    transition:        background-color var(--duration-instant) var(--ease-out-quart);
+  }
+  .atelier-manifest__row:hover  { background: var(--manifest-row-hover-bg); }
+  .atelier-manifest__row:last-child { border-block-end: 0; }
+
+  /* The primary label cell — typically a link. Ellipsis when long;
+     hover paints the signal cyan and underlines. */
+  .atelier-manifest__primary {
+    color:           var(--color-ink);
+    text-decoration: none;
+    font-weight:     500;
+    overflow:        hidden;
+    text-overflow:   ellipsis;
+    white-space:     nowrap;
+    min-inline-size: 0;
+  }
+  .atelier-manifest__primary:hover {
+    color:                  var(--color-signal);
+    text-decoration:        underline;
+    text-underline-offset:  0.18em;
+    text-decoration-thickness: 1px;
+    text-decoration-color:  var(--color-signal);
+  }
+  .atelier-manifest__primary--untitled {
+    color:       var(--color-ink-mute);
+    font-style:  italic;
+    font-weight: 400;
+  }
+  .atelier-manifest__primary--mono {
+    font-family: var(--font-mono);
+    font-size:   var(--text-xs);
+  }
+
+  /* Secondary cells — mono, small, nowrap, tabular-nums. The
+     workhorse for model / size / time / count columns. */
+  .atelier-manifest__cell {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    color:          var(--color-ink-soft);
+    white-space:    nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .atelier-manifest__cell--mute   { color: var(--color-ink-mute); }
+  .atelier-manifest__cell--brass  { color: var(--color-brass); }
+  .atelier-manifest__cell--signal { color: var(--color-signal); }
+  .atelier-manifest__cell--time {
+    color:           var(--color-ink-mute);
+    text-align:      end;
+    min-inline-size: 7ch;
+  }
+  /* Tiny inline label that precedes a value in a cell — e.g.
+     "next" before a time, "tools" before a count. */
+  .atelier-manifest__cell-label {
+    color:             var(--color-ink-mute);
+    text-transform:    uppercase;
+    letter-spacing:    var(--tracking-caps);
+    font-size:         var(--text-micro);
+    margin-inline-end: 0.4ch;
+  }
+  /* Suffix variant — sits after the value rather than before. The
+     mission-manifest uses this to read "07 assign" with "assign"
+     as a quiet trailing label after the count. */
+  .atelier-manifest__cell-suffix {
+    color:               var(--color-ink-mute);
+    text-transform:      uppercase;
+    letter-spacing:      var(--tracking-caps);
+    font-size:           0.85em;
+    margin-inline-start: 0.4ch;
+  }
+
+  /* Prefix slot — small mark that sits before the index/routing
+     cells. Default empty; --pinned upgrades it to a brass dot.
+     Used by chat manifest for pinned conversations. */
+  .atelier-manifest__pin {
+    inline-size:    1ch;
+    block-size:     1ch;
+    align-self:     center;
+    justify-self:   center;
+    color:          var(--color-ink-mute);
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    line-height:    1;
+  }
+  .atelier-manifest__row--pinned .atelier-manifest__pin {
+    inline-size:    5px;
+    block-size:     5px;
+    background:     var(--color-brass);
+    border-radius:  50%;
+    box-shadow:     0 0 0 1px color-mix(in oklch, var(--color-brass-deep) 60%, transparent);
+  }
+
+  /* Trailing slot — buttons or a button_to form. The form wraps
+     are flattened so they don't interfere with grid placement. */
+  .atelier-manifest__actions {
+    display:     inline-flex;
+    align-items: center;
+    gap:         0.4ch;
+    margin-inline-start: auto;
+    justify-self: end;
+  }
+  .atelier-manifest__actions form        { display: contents; }
+  .atelier-manifest__actions > form      { margin: 0; display: inline-flex; }
+
+  /* Quiet, no-mascot empty state — mono caps line bracketed by
+     dashed hairlines. */
+  .atelier-manifest__empty {
+    margin:         0;
+    padding-block:  var(--block-space-double);
+    padding-inline: 0;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    color:          var(--color-ink-mute);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    border-block:   1px dashed color-mix(in oklch, var(--color-steel-soft) 60%, transparent);
+    text-align:     center;
+  }
+
+  /* Presets */
+
+  /* "Soft" — softer color-mixed inter-row border. Used by surfaces
+     that want a quieter, less industrial read (chat sessions,
+     terminal lists, skills). */
+  .atelier-manifest--soft {
+    --manifest-row-border: 1px solid color-mix(in oklch, var(--color-steel-soft) 40%, transparent);
+  }
+  /* "Printed" — dashed paper-line borders, no top hairline, no
+     hover. The look the dashboard hero's in-flight specimen sheet
+     used: a printed manifest on porcelain. */
+  .atelier-manifest--printed {
+    --manifest-columns:      auto auto 1fr auto auto auto;
+    --manifest-row-border:   1px dashed color-mix(in oklch, var(--color-paper-line) 70%, transparent);
+    --manifest-row-padding:  0.55rem;
+    --manifest-top-border:   transparent;
+    --manifest-row-gap:      1.1ch;
+  }
+  .atelier-manifest--printed .atelier-manifest__row:hover {
+    background: transparent;
+  }
+  /* "Flush" — drops the inline padding so rows align with their
+     container's edge (printed sheets, narrow panels). */
+  .atelier-manifest--flush {
+    --manifest-row-inline-pad: 0;
+  }
+  /* "Missions" — taller rows with quiet 35%-mixed borders and a
+     softer hover. Used by the mission index where each row reads
+     as a flight-manifest entry, not a tight inventory row. */
+  .atelier-manifest--missions {
+    --manifest-columns:       auto auto 1fr auto auto auto;
+    --manifest-row-padding:   0.85rem;
+    --manifest-row-border:    1px solid color-mix(in oklch, var(--color-steel-soft) 35%, transparent);
+    --manifest-row-hover-bg:  color-mix(in oklch, var(--color-canvas-raise) 45%, transparent);
+    --manifest-top-border:    transparent;
+  }
+  /* "Sessions" — chat session manifest. Pin / routing-id (fixed-
+     width to align stamps) / title (1fr) / specimen-tag / model /
+     time. The 2ch pin + 9ch routing gives the manifest a printed
+     spine on the inline-start. */
+  .atelier-manifest--sessions {
+    --manifest-columns:      2ch 9ch 1fr auto auto auto;
+    --manifest-row-padding:  0.7rem;
+    --manifest-row-border:   1px solid color-mix(in oklch, var(--color-steel-soft) 35%, transparent);
+    --manifest-row-hover-bg: color-mix(in oklch, var(--color-canvas-raise) 55%, transparent);
+    --manifest-top-border:   transparent;
+  }
+  @media (max-width: 60rem) {
+    .atelier-manifest--sessions {
+      --manifest-columns: 2ch 1fr auto;
+    }
+    .atelier-manifest--sessions .atelier-manifest__row > .routing-id,
+    .atelier-manifest--sessions .atelier-manifest__row > .atelier-manifest__cell {
+      grid-column: 1 / -1;
+      padding-inline-start: calc(2ch + 0.8ch);
+      font-size: var(--text-micro);
+    }
+    .atelier-manifest--sessions .atelier-manifest__row > .atelier-manifest__cell--time {
+      grid-column: 3;
+      grid-row: 1;
+    }
+  }
+
+  /* ---------- Signal lamp ----------
+     A tiny cyan dot with a slow glow halo. The live indicator
+     that says "this is on right now." Pair with a label. */
+  .signal-lamp {
+    display:        inline-flex;
+    align-items:    center;
+    gap:            0.7ch;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-soft);
+  }
+  .signal-lamp__dot {
+    inline-size:   0.55em;
+    block-size:    0.55em;
+    background:    var(--color-signal);
+    box-shadow:    0 0 0 0 var(--color-signal-glow);
+    border-radius: 50%;
+    animation:     signal-breathe 2.6s var(--ease-out-quart) infinite;
+    flex-shrink:   0;
+  }
+  .signal-lamp--carbon { color: oklch(86% 0.008 245); }
+  .signal-lamp--burgundy .signal-lamp__dot {
+    background: var(--color-burgundy);
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--color-burgundy) 50%, transparent);
+  }
+  @keyframes signal-breathe {
+    0%, 100% { box-shadow: 0 0 0 0 var(--color-signal-glow); }
+    50%      { box-shadow: 0 0 0 5px transparent; }
+  }
+}

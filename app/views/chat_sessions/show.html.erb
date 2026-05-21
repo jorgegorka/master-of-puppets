@@ -2,22 +2,99 @@
 
 <%= turbo_stream_from @chat_session %>
 
-<section data-controller="chat" data-chat-chat-session-id-value="<%= @chat_session.id %>" class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1><%= @chat_session.title %></h1>
-    <span class="flex gap align-center">
-      <%= link_to "Export (.md)",   chat_session_export_path(@chat_session, format: :md),   class: "txt-subtle txt-x-small" %>
-      <%= link_to "Export (.json)", chat_session_export_path(@chat_session, format: :json), class: "txt-subtle txt-x-small" %>
-      <span class="txt-subtle txt-x-small"><%= @chat_session.model %></span>
-    </span>
+<section data-controller="chat"
+         data-chat-chat-session-id-value="<%= @chat_session.id %>"
+         class="chat-page chat-page--show">
+  <header class="chat-session__head">
+    <div class="chat-session__identity">
+      <span class="chat-session__eyebrow">
+        <span class="routing-id">S-<%= sprintf("%04d", @chat_session.id) %></span>
+        <% if @chat_session.messages.streaming.any? %>
+          <span class="signal-lamp"><span class="signal-lamp__dot"></span><span>Live</span></span>
+        <% else %>
+          <span><%= pluralize(@chat_session.messages.size, "turn") %></span>
+        <% end %>
+        <% if @chat_session.pinned? %>
+          <span class="txt-mute">·</span>
+          <span>Pinned</span>
+        <% end %>
+      </span>
+      <h1 class="chat-session__title<%= ' chat-session__title--untitled' if @chat_session.title.blank? %>">
+        <%= @chat_session.title.presence || "(untitled)" %>
+      </h1>
+      <div class="chat-session__tags">
+        <span class="specimen-tag">
+          <span class="specimen-tag__label"><%= @chat_session.provider %></span>
+          <span class="specimen-tag__value"><%= @chat_session.model %></span>
+        </span>
+        <% if @chat_session.forked_from.present? %>
+          <span class="specimen-tag">
+            <span class="specimen-tag__label">fork of</span>
+            <span class="specimen-tag__value">S-<%= sprintf("%04d", @chat_session.forked_from_id) %></span>
+          </span>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="chat-session__actions">
+      <% if @chat_session.pinned? %>
+        <%= button_to chat_session_pin_path(@chat_session),
+                      method: :delete,
+                      class: "chat-session__action" do %>
+          Unpin
+        <% end %>
+      <% else %>
+        <%= button_to chat_session_pin_path(@chat_session),
+                      method: :post,
+                      class: "chat-session__action" do %>
+          Pin
+        <% end %>
+      <% end %>
+      <% if @chat_session.archived? %>
+        <%= button_to chat_session_archive_path(@chat_session),
+                      method: :delete,
+                      class: "chat-session__action" do %>
+          Unarchive
+        <% end %>
+      <% else %>
+        <%= button_to chat_session_archive_path(@chat_session),
+                      method: :post,
+                      class: "chat-session__action",
+                      data: { turbo_confirm: "Archive this session?" } do %>
+          Archive
+        <% end %>
+      <% end %>
+      <%= link_to "Export .md",
+                  chat_session_export_path(@chat_session, format: :md),
+                  class: "chat-session__action" %>
+      <%= link_to "Export .json",
+                  chat_session_export_path(@chat_session, format: :json),
+                  class: "chat-session__action" %>
+    </div>
   </header>
 
-  <div id="<%= dom_id(@chat_session, :messages) %>" class="messages flex flex-column gap">
+  <div id="<%= dom_id(@chat_session, :messages) %>" class="chat-stream">
     <%= render @chat_session.messages.ordered %>
   </div>
 
-  <%= form_with url: chat_session_messages_path(@chat_session), local: false, class: "flex flex-column gap pad-block" do |f| %>
-    <%= f.text_area :content, rows: 3, required: true, placeholder: "Type a message…" %>
-    <%= f.submit "Send" %>
+  <%= form_with url: chat_session_messages_path(@chat_session),
+                local: false,
+                class: "chat-composer" do |f| %>
+    <div class="chat-composer__rule" aria-hidden="true"></div>
+    <div class="chat-composer__frame">
+      <%= f.text_area :content,
+                      rows: 3,
+                      required: true,
+                      placeholder: "Type a message…",
+                      class: "chat-composer__input" %>
+      <%= f.submit "Send", class: "chat-composer__send" %>
+    </div>
+    <div class="chat-composer__meta">
+      <span><%= @chat_session.model %></span>
+      <span class="chat-composer__meta-keys">
+        <kbd>⌘</kbd><kbd>↵</kbd>
+        <span>to send</span>
+      </span>
+    </div>
   <% end %>
 </section>

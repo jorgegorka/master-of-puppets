@@ -1,33 +1,97 @@
 <% content_for :title, @provider.provider %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1><%= @provider.provider %></h1>
-    <%= link_to "← Providers", settings_providers_path %>
+<section class="console console--narrow">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <%= link_to "Settings", settings_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <%= link_to "Providers", settings_providers_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>P-<%= sprintf("%04d", @provider.id) %></span>
+      </p>
+      <h1 class="atelier-head__title">
+        <% if @provider.enabled? %>
+          <span class="signal-lamp"><span class="signal-lamp__dot"></span></span>
+        <% end %>
+        <span><%= @provider.provider %></span>
+        <% if @provider.enabled? %>
+          <span class="badge badge--ok">enabled</span>
+        <% else %>
+          <span class="badge badge--ghost">disabled</span>
+        <% end %>
+      </h1>
+      <p class="atelier-head__caption">
+        Provider key, base URL, and default model for <span class="font-mono"><%= @provider.provider %></span>.
+      </p>
+    </div>
   </header>
 
-  <% if flash[:notice] %><p class="txt-positive"><%= flash[:notice] %></p><% end %>
-  <% if flash[:alert]  %><p class="txt-negative"><%= flash[:alert]  %></p><% end %>
+  <% if flash[:notice] %><p role="status" class="console-flash console-flash--ok"><%= flash[:notice] %></p><% end %>
+  <% if flash[:alert]  %><p role="alert"  class="console-flash console-flash--alert"><%= flash[:alert]  %></p><% end %>
 
-  <%= form_with model: @provider, url: settings_provider_path(@provider), method: :patch, class: "flex flex-column gap" do |f| %>
-    <label class="flex flex-column gap-half">
-      <span>API key</span>
-      <%= f.password_field :api_key, autocomplete: "off", placeholder: "leave blank to keep current" %>
-    </label>
-    <label class="flex flex-column gap-half">
-      <span>Base URL</span>
-      <%= f.text_field :base_url %>
-    </label>
-    <label class="flex flex-column gap-half">
-      <span>Default model</span>
-      <%= f.text_field :default_model %>
-    </label>
-    <label class="flex gap-half align-center">
-      <%= f.check_box :enabled %>
-      <span>Enabled</span>
-    </label>
-    <%= f.submit "Save" %>
-  <% end %>
+  <section class="console-section">
+    <header class="console-section__head">
+      <h2 class="console-section__title">
+        <span class="console-section__eyebrow">01</span>
+        Specimen sheet
+      </h2>
+      <span class="console-section__meta">
+        <% if @provider.api_key.present? %>
+          API key on file
+        <% else %>
+          No API key
+        <% end %>
+      </span>
+    </header>
 
-  <%= button_to "Test connection", settings_provider_test_path(@provider), method: :post, class: "margin-block" %>
+    <%= form_with model: @provider, url: settings_provider_path(@provider), method: :patch,
+                  class: "console-form" do |f| %>
+      <div class="console-form__field">
+        <%= f.label :api_key, "API key", class: "console-form__label" %>
+        <%= f.password_field :api_key, autocomplete: "off",
+                             placeholder: @provider.api_key.present? ? "•••• leave blank to keep current ••••" : "Paste API key" %>
+        <p class="console-form__hint">Stored encrypted at rest. Blank field preserves the current key.</p>
+      </div>
+
+      <div class="console-form__row">
+        <div class="console-form__field">
+          <%= f.label :base_url, "Base URL", class: "console-form__label" %>
+          <%= f.text_field :base_url %>
+        </div>
+        <div class="console-form__field">
+          <%= f.label :default_model, "Default model", class: "console-form__label" %>
+          <%= f.text_field :default_model %>
+        </div>
+      </div>
+
+      <div class="console-form__field">
+        <span class="console-form__label">State</span>
+        <label class="console-form__check">
+          <%= f.check_box :enabled %>
+          <span class="console-form__check-label">Enabled · available to chat / jobs / swarm</span>
+        </label>
+      </div>
+
+      <div class="console-form__actions">
+        <%= f.submit "Save", class: "btn btn--primary btn--mono" %>
+        <%= link_to "Cancel", settings_providers_path, class: "btn btn--ghost btn--mono" %>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="console-section">
+    <header class="console-section__head">
+      <h2 class="console-section__title">
+        <span class="console-section__eyebrow">02</span>
+        Diagnostics
+      </h2>
+    </header>
+    <p class="console-section__empty">
+      Issue a real ping to <span class="font-mono"><%= @provider.provider %></span>.
+      Success enables the provider; failure lands the reason in the alert flash.
+    </p>
+    <%= button_to "Test connection", settings_provider_test_path(@provider), method: :post,
+                  class: "btn btn--primary btn--mono" %>
+  </section>
 </section>

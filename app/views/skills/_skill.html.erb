@@ -1,5 +1,7 @@
-<li id="<%= dom_id(skill) %>">
-  <%= link_to skill.name, skill %>
+<li id="<%= dom_id(skill) %>" class="skill-row">
+  <span class="routing-id">S-<%= sprintf("%04d", skill.id) %></span>
+  <%= link_to skill.name, skill, class: "skill-row__name" %>
+  <span class="skill-row__description"><%= skill.description.to_s.truncate(100) %></span>
+  <span class="mono-tag"><%= skill.category %></span>
   <%= security_badge(skill) %>
-  — <%= skill.description.to_s.truncate(100) %>
 </li>

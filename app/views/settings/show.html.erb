@@ -1,44 +1,177 @@
 <% content_for :title, "Settings" %>
 
-<section class="pad max-width center">
-  <h1>Settings</h1>
+<%
+  theme_swatches = {
+    "claude-official"        => { label: "Claude — Carbon",  dark: "oklch(14% 0.012 245)", light: "oklch(96.5% 0.012 80)" },
+    "claude-official-light"  => { label: "Claude — Paper",   dark: "oklch(96.5% 0.012 80)", light: "oklch(91% 0.014 80)" },
+    "claude-classic"         => { label: "Classic — Carbon", dark: "oklch(14% 0.012 245)", light: "oklch(96.5% 0.012 80)" },
+    "claude-classic-light"   => { label: "Classic — Paper",  dark: "oklch(96.5% 0.012 80)", light: "oklch(91% 0.014 80)" },
+    "slate"                  => { label: "Slate",            dark: "oklch(14% 0.012 245)", light: "oklch(96.5% 0.012 80)" },
+    "slate-light"            => { label: "Slate — Paper",    dark: "oklch(96.5% 0.012 80)", light: "oklch(91% 0.014 80)" },
+    "mono"                   => { label: "Mono",             dark: "oklch(14% 0.012 245)", light: "oklch(96.5% 0.012 80)" },
+    "mono-light"             => { label: "Mono — Paper",     dark: "oklch(96.5% 0.012 80)", light: "oklch(91% 0.014 80)" }
+  }
+  accent_swatches = {
+    "indigo" => { label: "Cyan",   color: "oklch(78% 0.155 215)" },
+    "green"  => { label: "Green",  color: "oklch(76% 0.140 152)" },
+    "red"    => { label: "Red",    color: "oklch(70% 0.185 25)" },
+    "yellow" => { label: "Yellow", color: "oklch(88% 0.160 95)" },
+    "violet" => { label: "Violet", color: "oklch(72% 0.175 300)" }
+  }
+%>
 
-  <nav class="flex gap pad-block">
-    <%= link_to "Providers", settings_providers_path %>
-    <%= link_to "API tokens", settings_api_tokens_path if Current.user&.admin? %>
-  </nav>
-
-  <%= form_with model: @user_setting, url: settings_path, method: :patch, class: "flex flex-column gap" do |f| %>
-    <% if flash[:notice] %><p class="txt-positive"><%= flash[:notice] %></p><% end %>
-
-    <div data-controller="theme"
-         data-theme-theme-value="<%= @user_setting.theme %>"
-         data-theme-accent-value="<%= @user_setting.accent %>"
-         data-theme-persist-url-value="<%= settings_path(format: :json) %>"
-         class="flex flex-column gap">
-      <label class="flex flex-column gap-half">
-        <span>Theme</span>
-        <%= f.select :theme, UserSetting::THEMES, {},
-              data: { theme_target: "themeSelect", theme_kind: "theme", action: "change->theme#select" } %>
-      </label>
-      <label class="flex flex-column gap-half">
-        <span>Accent</span>
-        <%= f.select :accent, UserSetting::ACCENTS, {},
-              data: { theme_target: "accentSelect", theme_kind: "accent", action: "change->theme#select" } %>
-      </label>
+<section class="console console--narrow">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <span>Settings</span>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span><%= Current.user.email %></span>
+      </p>
+      <h1 class="atelier-head__title">Console</h1>
+      <p class="atelier-head__caption">
+        Personal preferences, provider keys, and API tokens for this account.
+      </p>
     </div>
-    <label class="flex flex-column gap-half">
-      <span>Editor font size (px)</span>
-      <%= f.number_field :editor_font_size, min: 10, max: 24 %>
-    </label>
-    <label class="flex gap-half align-center">
-      <%= f.check_box :notifications_enabled %>
-      <span>Notifications enabled</span>
-    </label>
-    <label class="flex flex-column gap-half">
-      <span>Usage threshold (%)</span>
-      <%= f.number_field :usage_threshold, min: 0, max: 100 %>
-    </label>
-    <%= f.submit "Save" %>
-  <% end %>
+  </header>
+
+  <% if flash[:notice] %><p role="status" class="console-flash console-flash--ok"><%= flash[:notice] %></p><% end %>
+
+  <div class="settings-shell">
+    <aside class="settings-shell__rail">
+      <p class="settings-shell__rail-eyebrow">Sections</p>
+      <ol class="settings-shell__rail-list">
+        <li>
+          <a href="#section-profile" class="settings-shell__rail-link settings-shell__rail-link--active">
+            <span class="settings-shell__rail-index">01</span>
+            <span>Profile</span>
+          </a>
+        </li>
+        <li>
+          <a href="#section-theme" class="settings-shell__rail-link">
+            <span class="settings-shell__rail-index">02</span>
+            <span>Theme</span>
+          </a>
+        </li>
+        <li>
+          <a href="#section-accent" class="settings-shell__rail-link">
+            <span class="settings-shell__rail-index">03</span>
+            <span>Accent</span>
+          </a>
+        </li>
+        <li>
+          <a href="#section-editor" class="settings-shell__rail-link">
+            <span class="settings-shell__rail-index">04</span>
+            <span>Editor</span>
+          </a>
+        </li>
+        <% if Current.user&.admin? %>
+          <li>
+            <%= link_to settings_providers_path, class: "settings-shell__rail-link" do %>
+              <span class="settings-shell__rail-index">05</span>
+              <span>Providers →</span>
+            <% end %>
+          </li>
+          <li>
+            <%= link_to settings_api_tokens_path, class: "settings-shell__rail-link" do %>
+              <span class="settings-shell__rail-index">06</span>
+              <span>API tokens →</span>
+            <% end %>
+          </li>
+        <% end %>
+      </ol>
+    </aside>
+
+    <div class="settings-shell__pane">
+      <%= form_with model: @user_setting, url: settings_path, method: :patch, class: "console-form" do |f| %>
+
+        <section id="section-profile">
+          <header class="settings-shell__pane-head">
+            <p class="settings-shell__pane-eyebrow">01 · Profile</p>
+            <h2 class="settings-shell__pane-title">Identity</h2>
+          </header>
+          <div class="atelier-dl">
+            <dt>Email</dt>
+            <dd><span class="font-mono"><%= Current.user.email %></span></dd>
+            <dt>Role</dt>
+            <dd><span class="font-mono"><%= Current.user.admin? ? "admin" : "operator" %></span></dd>
+          </div>
+        </section>
+
+        <div data-controller="theme"
+             data-theme-theme-value="<%= @user_setting.theme %>"
+             data-theme-accent-value="<%= @user_setting.accent %>"
+             data-theme-persist-url-value="<%= settings_path(format: :json) %>"
+             style="display: contents;">
+
+          <section id="section-theme">
+            <header class="settings-shell__pane-head">
+              <p class="settings-shell__pane-eyebrow">02 · Theme</p>
+              <h2 class="settings-shell__pane-title">Surface</h2>
+            </header>
+            <div class="swatch-grid">
+              <% UserSetting::THEMES.each do |theme| %>
+                <% swatch = theme_swatches[theme] || { label: theme, dark: "var(--color-carbon)", light: "var(--color-porcelain)" } %>
+                <label class="swatch"
+                       style="--swatch-color-a: <%= swatch[:dark] %>; --swatch-color-b: <%= swatch[:light] %>;">
+                  <%= f.radio_button :theme, theme,
+                        data: { theme_target: "themeSelect", theme_kind: "theme", action: "change->theme#select" } %>
+                  <span class="swatch__chip swatch__chip--split"></span>
+                  <span class="swatch__label"><%= swatch[:label] %></span>
+                </label>
+              <% end %>
+            </div>
+          </section>
+
+          <section id="section-accent">
+            <header class="settings-shell__pane-head">
+              <p class="settings-shell__pane-eyebrow">03 · Accent</p>
+              <h2 class="settings-shell__pane-title">Signal</h2>
+            </header>
+            <div class="swatch-grid">
+              <% UserSetting::ACCENTS.each do |accent| %>
+                <% swatch = accent_swatches[accent] || { label: accent, color: "var(--color-signal)" } %>
+                <label class="swatch" style="--swatch-color: <%= swatch[:color] %>;">
+                  <%= f.radio_button :accent, accent,
+                        data: { theme_target: "accentSelect", theme_kind: "accent", action: "change->theme#select" } %>
+                  <span class="swatch__chip"></span>
+                  <span class="swatch__label"><%= swatch[:label] %></span>
+                </label>
+              <% end %>
+            </div>
+          </section>
+        </div>
+
+        <section id="section-editor">
+          <header class="settings-shell__pane-head">
+            <p class="settings-shell__pane-eyebrow">04 · Editor</p>
+            <h2 class="settings-shell__pane-title">Operating preferences</h2>
+          </header>
+
+          <div class="console-form__row">
+            <div class="console-form__field">
+              <%= f.label :editor_font_size, "Editor font size (px)", class: "console-form__label" %>
+              <%= f.number_field :editor_font_size, min: 10, max: 24 %>
+            </div>
+            <div class="console-form__field">
+              <%= f.label :usage_threshold, "Usage threshold (%)", class: "console-form__label" %>
+              <%= f.number_field :usage_threshold, min: 0, max: 100 %>
+            </div>
+          </div>
+
+          <div class="console-form__field">
+            <span class="console-form__label">Notifications</span>
+            <label class="console-form__check">
+              <%= f.check_box :notifications_enabled %>
+              <span class="console-form__check-label">Enabled</span>
+            </label>
+          </div>
+        </section>
+
+        <div class="console-form__actions">
+          <%= f.submit "Save", class: "btn btn--primary btn--mono" %>
+        </div>
+      <% end %>
+    </div>
+  </div>
 </section>

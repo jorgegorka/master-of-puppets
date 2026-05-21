@@ -1,23 +1,39 @@
 <% content_for :title, "New API token" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1>New API token</h1>
-    <%= link_to "← API tokens", settings_api_tokens_path %>
+<section class="console console--narrow">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <%= link_to "Settings", settings_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <%= link_to "API tokens", settings_api_tokens_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>New</span>
+      </p>
+      <h1 class="atelier-head__title">Issue a token</h1>
+      <p class="atelier-head__caption">
+        Give the token a memorable name. The raw secret is shown once on the next screen.
+      </p>
+    </div>
   </header>
 
-  <%= form_with model: @api_token, url: settings_api_tokens_path, class: "flex flex-column gap" do |f| %>
+  <%= form_with model: @api_token, url: settings_api_tokens_path, class: "console-form" do |f| %>
     <% if @api_token.errors.any? %>
-      <ul role="alert" class="txt-negative">
+      <ul role="alert" class="console-form__errors">
         <% @api_token.errors.full_messages.each do |msg| %><li><%= msg %></li><% end %>
       </ul>
     <% end %>
 
-    <label class="flex flex-column gap-half">
-      <span>Name</span>
-      <%= f.text_field :name, autofocus: true, autocomplete: "off" %>
-    </label>
+    <div class="console-form__field">
+      <%= f.label :name, "Name", class: "console-form__label" %>
+      <%= f.text_field :name, autofocus: true, autocomplete: "off",
+                       placeholder: "e.g. workstation, ci, scratch" %>
+      <p class="console-form__hint">Used to identify the token later. Not part of the secret.</p>
+    </div>
 
-    <%= f.submit "Create token" %>
+    <div class="console-form__actions">
+      <%= f.submit "Create token", class: "btn btn--primary btn--mono" %>
+      <%= link_to "Cancel", settings_api_tokens_path, class: "btn btn--ghost btn--mono" %>
+    </div>
   <% end %>
 </section>

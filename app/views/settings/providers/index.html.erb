@@ -1,38 +1,83 @@
 <% content_for :title, "Providers" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1>Providers</h1>
-    <%= link_to "← Settings", settings_path %>
+<section class="console console--narrow">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <%= link_to "Settings", settings_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>Providers</span>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span><%= @providers.size.to_s.rjust(2, "0") %> configured</span>
+      </p>
+      <h1 class="atelier-head__title">LLM providers</h1>
+      <p class="atelier-head__caption">
+        API keys and default models per provider. Test before enabling — failures land in the flash.
+      </p>
+    </div>
   </header>
 
-  <% if flash[:notice] %><p role="status"><%= flash[:notice] %></p><% end %>
-  <% if flash[:alert]  %><p role="alert" class="txt-negative"><%= flash[:alert] %></p><% end %>
+  <% if flash[:notice] %><p role="status" class="console-flash console-flash--ok"><%= flash[:notice] %></p><% end %>
+  <% if flash[:alert]  %><p role="alert"  class="console-flash console-flash--alert"><%= flash[:alert]  %></p><% end %>
 
   <% if @ollama_discovery %>
-    <section class="surface pad margin-block flex justify-between align-center gap">
+    <section class="ollama-banner">
+      <span class="signal-lamp">
+        <span class="signal-lamp__dot"></span>
+        <span>Detected</span>
+      </span>
       <div>
-        <p>
-          <strong>Ollama detected</strong> at <code><%= @ollama_discovery[:url] %></code>
+        <p class="ollama-banner__title">
+          Ollama running at <code class="mono-cell"><%= @ollama_discovery[:url] %></code>
         </p>
-        <p class="txt-subtle txt-x-small">
-          <%= @ollama_discovery[:models].size %>
-          model<%= "s" if @ollama_discovery[:models].size != 1 %> installed<%= ": #{@ollama_discovery[:models].first(3).join(", ")}" if @ollama_discovery[:models].any? %>
+        <p class="ollama-banner__detail">
+          <%= pluralize(@ollama_discovery[:models].size, "model") %> installed<%= ": #{@ollama_discovery[:models].first(3).join(", ")}" if @ollama_discovery[:models].any? %>
         </p>
       </div>
-      <%= button_to "Enable Ollama", settings_ollama_discovery_path, method: :post %>
+      <%= button_to "Enable Ollama", settings_ollama_discovery_path, method: :post,
+                    class: "btn btn--primary btn--mono" %>
     </section>
   <% end %>
 
-  <ul class="flex flex-column gap-half">
-    <% @providers.each do |provider| %>
-      <li class="flex justify-between align-center pad-block-half">
-        <%= link_to provider.provider, settings_provider_path(provider) %>
-        <span class="txt-subtle txt-x-small">
-          <%= provider.default_model %>
-          <%= "(disabled)" unless provider.enabled? %>
-        </span>
-      </li>
+  <section class="console-section">
+    <header class="console-section__head">
+      <h2 class="console-section__title">
+        <span class="console-section__eyebrow">01</span>
+        Configured
+      </h2>
+      <span class="console-section__meta"><%= pluralize(@providers.count(&:enabled?), "enabled") %></span>
+    </header>
+
+    <% if @providers.any? %>
+      <ol class="atelier-manifest">
+        <% @providers.each_with_index do |provider, idx| %>
+          <li class="atelier-manifest__row" style="grid-template-columns: auto auto minmax(8ch, 1fr) minmax(0, 1.4fr) auto auto;">
+            <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+            <%= link_to "P-#{sprintf("%04d", provider.id)}",
+                        settings_provider_path(provider),
+                        class: "routing-id#{provider.enabled? ? " routing-id--live" : ""}" %>
+            <%= link_to provider.provider, settings_provider_path(provider), class: "atelier-manifest__primary" %>
+            <span class="atelier-manifest__cell">
+              <span class="atelier-manifest__cell-label">model</span>
+              <%= provider.default_model.presence || "—" %>
+            </span>
+            <% if provider.enabled? %>
+              <span class="badge badge--ok">enabled</span>
+            <% else %>
+              <span class="badge badge--ghost">disabled</span>
+            <% end %>
+            <span class="atelier-manifest__cell atelier-manifest__cell--mute">
+              <% if provider.api_key.present? %>
+                key set
+              <% else %>
+                no key
+              <% end %>
+            </span>
+          </li>
+        <% end %>
+      </ol>
+    <% else %>
+      <p class="console-section__empty">No providers configured yet.</p>
     <% end %>
-  </ul>
+  </section>
 </section>

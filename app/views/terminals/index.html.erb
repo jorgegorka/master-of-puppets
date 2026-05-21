@@ -1,27 +1,53 @@
 <% content_for :title, "Terminals" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1>Terminals</h1>
-    <%= link_to "+ New terminal", new_terminal_path, class: "btn" %>
+<section class="workbench">
+  <header class="atelier-head atelier-head--rule">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <span>Workbench / Terminals</span>
+        <span>·</span>
+        <span><%= @terminal_sessions.size.to_s.rjust(2, "0") %> open</span>
+      </p>
+      <h1 class="atelier-head__title">Terminals</h1>
+    </div>
+    <div class="atelier-head__actions">
+      <%= link_to "+ New terminal", new_terminal_path, class: "btn btn--primary btn--mono btn--sm" %>
+    </div>
   </header>
 
-  <% if flash[:alert] %><p role="alert"><%= flash[:alert] %></p><% end %>
-  <% if flash[:notice] %><p role="status"><%= flash[:notice] %></p><% end %>
+  <% if flash[:alert] %>
+    <p class="workbench__flash workbench__flash--alert" role="alert"><%= flash[:alert] %></p>
+  <% end %>
+  <% if flash[:notice] %>
+    <p class="workbench__flash workbench__flash--notice" role="status"><%= flash[:notice] %></p>
+  <% end %>
 
   <% if @terminal_sessions.any? %>
-    <ul class="flex flex-column gap-half">
-      <% @terminal_sessions.each do |t| %>
-        <li class="pad-block-half flex justify-between align-center">
-          <%= link_to "Terminal #{t.id}", terminal_path(t) %>
-          <span class="txt-subtle txt-x-small">
-            <%= t.status %> · cwd <%= t.cwd %> · <%= time_ago_in_words(t.last_activity_at) %> ago
+    <ul class="atelier-manifest atelier-manifest--soft">
+      <% @terminal_sessions.each_with_index do |t, idx| %>
+        <li class="atelier-manifest__row">
+          <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+          <span class="routing-id <%= "routing-id--live" if t.status == "live" %>">T-<%= sprintf("%04d", t.id) %></span>
+          <%= link_to terminal_path(t), class: "atelier-manifest__primary atelier-manifest__primary--mono" do %>
+            <%= t.tmux_session_name %>
+          <% end %>
+          <span class="atelier-manifest__cell">
+            <span class="badge badge--<%= t.status == "live" ? "running" : (t.status == "detached" ? "waiting" : "ghost") %>"><%= t.status %></span>
+            <span>cwd <%= t.cwd %></span>
+            <span>· <%= time_ago_in_words(t.last_activity_at) %> ago</span>
           </span>
-          <%= button_to "Close", terminal_path(t), method: :delete, class: "btn btn-danger txt-x-small", data: { turbo_confirm: "Close this terminal?" } %>
+          <span class="atelier-manifest__actions">
+            <%= button_to "Kill", terminal_path(t),
+                  method: :delete,
+                  class: "btn btn--destructive btn--mono btn--sm",
+                  data: { turbo_confirm: "Close this terminal?" } %>
+          </span>
         </li>
       <% end %>
     </ul>
   <% else %>
-    <p class="txt-subtle">No terminals open.</p>
+    <p class="workbench__empty">
+      No terminals open. Press <kbd>⌘</kbd><kbd>K</kbd> or use <em>+ New terminal</em> to spawn one.
+    </p>
   <% end %>
 </section>

@@ -1,26 +1,181 @@
 <% content_for :title, @profile.display_name %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1><%= @profile.display_name %></h1>
-    <div class="flex gap-half">
-      <%= link_to "Edit", edit_agent_profile_path(@profile), class: "btn btn-secondary" %>
-      <%= button_to "Delete", agent_profile_path(@profile), method: :delete,
-            class: "btn btn-danger", data: { turbo_confirm: "Delete this profile?" } %>
+<section class="swarm-page">
+  <header class="atelier-head atelier-head--lg">
+    <div class="atelier-head__chrome">
+      <span class="routing-id atelier-head__id">AGENT / <%= @profile.slug.upcase %></span>
+      <span class="signal-lamp <%= "signal-lamp--burgundy" if @profile.offline? %>" aria-hidden="true">
+        <span class="signal-lamp__dot"></span>
+        <span><%= @profile.status.upcase %></span>
+      </span>
+      <span class="atelier-head__chrome-meta">
+        <span><%= @profile.provider.upcase %></span>
+        <span aria-hidden="true">·</span>
+        <span><%= @profile.model %></span>
+      </span>
     </div>
+
+    <div class="atelier-head__main">
+      <div class="atelier-head__heading">
+        <span class="atelier-head__eyebrow">
+          <span aria-hidden="true">— 01</span>
+          <span>Agent profile</span>
+        </span>
+        <h1 class="atelier-head__title"><%= @profile.display_name %></h1>
+        <p class="atelier-head__goal"><%= @profile.role %></p>
+      </div>
+      <div class="atelier-head__actions">
+        <%= link_to "Edit", edit_agent_profile_path(@profile),
+                    class: "btn btn--mono btn--sm" %>
+        <%= button_to "Delete", agent_profile_path(@profile), method: :delete,
+                      class: "btn btn--destructive btn--sm",
+                      data: { turbo_confirm: "Delete this profile?" } %>
+      </div>
+    </div>
+
+    <dl class="instrument-strip atelier-head__instruments">
+      <div class="instrument-strip__cell <%= "instrument-strip__cell--signal" if @profile.enabled? %>">
+        <dt>State</dt>
+        <dd><%= @profile.enabled? ? "ENABLED" : "DISABLED" %></dd>
+      </div>
+      <div class="instrument-strip__cell">
+        <dt>Skills</dt>
+        <dd class="nums"><%= sprintf("%02d", @profile.skills.size) %></dd>
+      </div>
+      <div class="instrument-strip__cell">
+        <dt>Specialties</dt>
+        <dd class="nums"><%= sprintf("%02d", @profile.specialties.size) %></dd>
+      </div>
+      <div class="instrument-strip__cell">
+        <dt>Avoid</dt>
+        <dd class="nums"><%= sprintf("%02d", @profile.avoid_tasks.size) %></dd>
+      </div>
+    </dl>
   </header>
 
-  <% if flash[:notice] %><p role="status"><%= flash[:notice] %></p><% end %>
-  <% if flash[:alert]  %><p role="alert"><%= flash[:alert] %></p><% end %>
+  <% if flash[:notice] %>
+    <p role="status" class="swarm-flash"><%= flash[:notice] %></p>
+  <% end %>
+  <% if flash[:alert] %>
+    <p role="alert" class="swarm-flash swarm-flash--alert"><%= flash[:alert] %></p>
+  <% end %>
 
-  <dl>
-    <dt>Slug</dt>         <dd><%= @profile.slug %></dd>
-    <dt>Role</dt>         <dd><%= @profile.role %></dd>
-    <dt>Model</dt>        <dd><%= @profile.model %> (<%= @profile.provider %>)</dd>
-    <dt>Specialties</dt>  <dd><%= @profile.specialties.join(", ") %></dd>
-    <dt>Avoid tasks</dt>  <dd><%= @profile.avoid_tasks.join(", ") %></dd>
-    <dt>cwd</dt>          <dd><%= @profile.cwd %></dd>
-    <dt>Status</dt>       <dd><%= @profile.status %></dd>
-    <dt>Enabled</dt>      <dd><%= @profile.enabled? %></dd>
-  </dl>
+  <section class="mission-show__band">
+    <header class="mission-show__band-head">
+      <h2 class="mission-show__band-title">
+        <span class="mission-show__band-eyebrow">— 02</span>
+        Specification
+      </h2>
+    </header>
+
+    <dl class="atelier-dl atelier-dl--printed">
+      <div class="atelier-dl__field">
+        <dt>Slug</dt>
+        <dd class="atelier-dl__value--mono"><%= @profile.slug %></dd>
+      </div>
+      <div class="atelier-dl__field">
+        <dt>Display name</dt>
+        <dd><%= @profile.display_name %></dd>
+      </div>
+      <div class="atelier-dl__field">
+        <dt>Role</dt>
+        <dd><%= @profile.role %></dd>
+      </div>
+      <div class="atelier-dl__field">
+        <dt>Provider · model</dt>
+        <dd>
+          <span class="tag-cluster">
+            <span class="specimen-tag">
+              <span class="specimen-tag__label">provider</span>
+              <span class="specimen-tag__value"><%= @profile.provider %></span>
+            </span>
+            <span class="specimen-tag">
+              <span class="specimen-tag__label">model</span>
+              <span class="specimen-tag__value"><%= @profile.model %></span>
+            </span>
+          </span>
+        </dd>
+      </div>
+      <div class="atelier-dl__field">
+        <dt>cwd</dt>
+        <dd class="atelier-dl__value--mono"><%= @profile.cwd %></dd>
+      </div>
+      <div class="atelier-dl__field">
+        <dt>Status</dt>
+        <dd>
+          <span class="badge badge--<%= @profile.online? ? "ok" : (@profile.away? ? "warn" : "ghost") %>">
+            <%= @profile.status %>
+          </span>
+        </dd>
+      </div>
+      <div class="atelier-dl__field">
+        <dt>Enabled</dt>
+        <dd>
+          <span class="badge <%= @profile.enabled? ? "badge--ok" : "badge--ghost" %>">
+            <%= @profile.enabled? ? "Yes" : "No" %>
+          </span>
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <% if @profile.specialties.any? %>
+    <section class="mission-show__band">
+      <header class="mission-show__band-head">
+        <h2 class="mission-show__band-title">
+          <span class="mission-show__band-eyebrow">— 03</span>
+          Specialties
+        </h2>
+        <span class="mission-show__band-meta"><%= pluralize(@profile.specialties.size, "tag") %></span>
+      </header>
+      <ol class="routing-list">
+        <% @profile.specialties.each_with_index do |item, idx| %>
+          <li class="routing-list__item">
+            <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+            <span class="routing-list__item-text"><%= item %></span>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% end %>
+
+  <% if @profile.avoid_tasks.any? %>
+    <section class="mission-show__band">
+      <header class="mission-show__band-head">
+        <h2 class="mission-show__band-title">
+          <span class="mission-show__band-eyebrow">— 04</span>
+          Avoid tasks
+        </h2>
+        <span class="mission-show__band-meta"><%= pluralize(@profile.avoid_tasks.size, "tag") %></span>
+      </header>
+      <ol class="routing-list">
+        <% @profile.avoid_tasks.each_with_index do |item, idx| %>
+          <li class="routing-list__item">
+            <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+            <span class="routing-list__item-text"><%= item %></span>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% end %>
+
+  <% if @profile.skills.any? %>
+    <section class="mission-show__band">
+      <header class="mission-show__band-head">
+        <h2 class="mission-show__band-title">
+          <span class="mission-show__band-eyebrow">— 05</span>
+          Skill kit
+        </h2>
+        <span class="mission-show__band-meta"><%= pluralize(@profile.skills.size, "skill") %></span>
+      </header>
+      <ol class="routing-list">
+        <% @profile.skills.each_with_index do |skill, idx| %>
+          <li class="routing-list__item">
+            <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+            <span class="routing-list__item-text"><%= skill.name.presence || skill.slug %></span>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% end %>
 </section>

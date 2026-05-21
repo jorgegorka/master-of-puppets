@@ -1,42 +1,147 @@
 <% content_for :title, @swarm_mission.title %>
 
-<section class="pad max-width">
-  <%= turbo_stream_from @swarm_mission %>
+<%= turbo_stream_from @swarm_mission %>
 
-  <article id="<%= dom_id(@swarm_mission) %>"
-           data-controller="swarm-channel"
-           data-swarm-channel-mission-id-value="<%= @swarm_mission.id %>">
-    <h1><%= @swarm_mission.title %></h1>
-    <p><%= @swarm_mission.goal %></p>
-    <p><span class="badge"><%= @swarm_mission.state.humanize %></span></p>
+<section class="swarm-page mission-show"
+         id="<%= dom_id(@swarm_mission) %>"
+         data-controller="swarm-channel"
+         data-swarm-channel-mission-id-value="<%= @swarm_mission.id %>">
 
-    <%= form_with model: @swarm_mission, method: :patch, class: "mode-toggle" do |f| %>
-      Mode:
-      <%= f.radio_button :mode, "auto"    %> <%= f.label :mode_auto,   "Auto" %>
-      <%= f.radio_button :mode, "manual"  %> <%= f.label :mode_manual, "Manual" %>
-      <%= f.submit "Save" %>
+  <%
+    assignments       = @assignments.to_a
+    total_count       = assignments.size
+    completed_count   = assignments.count(&:completed?)
+    running_count     = assignments.count(&:running?)
+    blocked_count     = assignments.count(&:blocked?)
+    failed_count      = assignments.count(&:failed?)
+    live              = @swarm_mission.executing? || @swarm_mission.dispatching?
+  %>
+
+  <header class="atelier-head atelier-head--lg">
+    <div class="atelier-head__chrome">
+      <span class="routing-id atelier-head__id <%= "routing-id--live" if live %>">
+        M-<%= sprintf("%04d", @swarm_mission.id) %>
+      </span>
+      <span class="signal-lamp <%= "signal-lamp--burgundy" if @swarm_mission.blocked? || @swarm_mission.planning_failed? %>" aria-hidden="true">
+        <span class="signal-lamp__dot"></span>
+        <span><%= @swarm_mission.state.humanize.upcase %></span>
+      </span>
+      <span class="atelier-head__chrome-meta">
+        <span><%= @swarm_mission.mode.upcase %> mode</span>
+        <span aria-hidden="true">·</span>
+        <time datetime="<%= @swarm_mission.created_at.iso8601 %>" title="<%= @swarm_mission.created_at.iso8601 %>">
+          <%= @swarm_mission.created_at.strftime("%b %d · %H:%M") %>
+        </time>
+      </span>
+    </div>
+
+    <div class="atelier-head__main">
+      <div class="atelier-head__heading">
+        <span class="atelier-head__eyebrow">
+          <span aria-hidden="true">— 01</span>
+          <span>Mission</span>
+        </span>
+        <h1 class="atelier-head__title"><%= @swarm_mission.title %></h1>
+        <% if @swarm_mission.goal.present? %>
+          <p class="atelier-head__goal"><%= @swarm_mission.goal %></p>
+        <% end %>
+      </div>
+
+      <div class="atelier-head__actions">
+        <% if @swarm_mission.dispatching? -%>
+          <%= button_to "Start mission",
+                        swarm_mission_start_path(@swarm_mission), method: :post,
+                        class: "btn btn--primary btn--sm" %>
+        <% end -%>
+        <% unless @swarm_mission.cancelled? -%>
+          <%= button_to "Cancel mission",
+                        swarm_mission_cancellation_path(@swarm_mission), method: :post,
+                        class: "btn btn--destructive btn--sm",
+                        data: { turbo_confirm: "Cancel and kill all workers?" } %>
+        <% end -%>
+      </div>
+    </div>
+
+    <dl class="instrument-strip atelier-head__instruments">
+      <div class="instrument-strip__cell">
+        <dt>Total</dt>
+        <dd class="nums"><%= sprintf("%02d", total_count) %></dd>
+      </div>
+      <div class="instrument-strip__cell <%= "instrument-strip__cell--signal" if running_count.positive? %>">
+        <dt>Running</dt>
+        <dd class="nums"><%= sprintf("%02d", running_count) %></dd>
+      </div>
+      <div class="instrument-strip__cell">
+        <dt>Done</dt>
+        <dd class="nums"><%= sprintf("%02d", completed_count) %></dd>
+      </div>
+      <div class="instrument-strip__cell">
+        <dt>Blocked</dt>
+        <dd class="nums"><%= sprintf("%02d", blocked_count) %></dd>
+      </div>
+      <div class="instrument-strip__cell">
+        <dt>Failed</dt>
+        <dd class="nums"><%= sprintf("%02d", failed_count) %></dd>
+      </div>
+    </dl>
+
+    <% if live %>
+      <div class="routing-line routing-line--traced atelier-head__circuit" aria-hidden="true"></div>
     <% end %>
+  </header>
 
-    <% if @swarm_mission.dispatching? -%>
-      <%= button_to "Start mission",
-                    swarm_mission_start_path(@swarm_mission), method: :post,
-                    class: "btn btn-primary" %>
-    <% end -%>
+  <section class="mission-show__band">
+    <header class="mission-show__band-head">
+      <h2 class="mission-show__band-title">
+        <span class="mission-show__band-eyebrow">— 02</span>
+        Mode
+      </h2>
+    </header>
+    <%= form_with model: @swarm_mission, method: :patch, class: "mission-mode" do |f| %>
+      <span class="mission-mode__label">Routing</span>
+      <span class="mission-mode__group">
+        <label class="mission-mode__option">
+          <%= f.radio_button :mode, "auto" %>
+          <span>Auto</span>
+        </label>
+        <label class="mission-mode__option">
+          <%= f.radio_button :mode, "manual" %>
+          <span>Manual</span>
+        </label>
+      </span>
+      <%= f.submit "Save", class: "btn btn--mono btn--sm" %>
+    <% end %>
+  </section>
 
-    <% unless @swarm_mission.cancelled? -%>
-      <%= button_to "Cancel mission",
-                    swarm_mission_cancellation_path(@swarm_mission), method: :post,
-                    class: "btn btn-danger",
-                    data: { turbo_confirm: "Cancel and kill all workers?" } %>
-    <% end -%>
+  <section class="mission-show__band">
+    <header class="mission-show__band-head">
+      <h2 class="mission-show__band-title">
+        <span class="mission-show__band-eyebrow">— 03</span>
+        Assignments
+      </h2>
+      <span class="mission-show__band-meta"><%= pluralize(total_count, "assignment") %></span>
+    </header>
+    <% if assignments.any? %>
+      <ol class="assignment-list">
+        <% assignments.each_with_index do |a, idx| -%>
+          <li>
+            <%= render "assignment", assignment: a, index: idx %>
+          </li>
+        <% end -%>
+      </ol>
+    <% else %>
+      <p class="swarm-events__empty">No assignments decomposed yet.</p>
+    <% end %>
+  </section>
 
-    <section class="assignments">
-      <h2>Assignments</h2>
-      <% @assignments.each do |a| -%>
-        <%= render "assignment", assignment: a %>
-      <% end -%>
-    </section>
-
+  <section class="mission-show__band">
+    <header class="mission-show__band-head">
+      <h2 class="mission-show__band-title">
+        <span class="mission-show__band-eyebrow">— 04</span>
+        Event log
+      </h2>
+      <span class="mission-show__band-meta">Last <%= @feed.size %></span>
+    </header>
     <%= render "event_feed", events: @feed %>
-  </article>
+  </section>
 </section>

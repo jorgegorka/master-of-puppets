@@ -1,23 +1,50 @@
 <% content_for :title, "Chats" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1>Chats</h1>
-    <%= link_to "+ New chat", new_chat_session_path, class: "btn" %>
+<section class="chat-page">
+  <header class="chat-index__head">
+    <h1 class="chat-index__title">
+      <span class="chat-index__eyebrow">01 ·</span>
+      Chats
+    </h1>
+    <div class="chat-session__actions">
+      <span class="chat-index__meta nums">
+        <%= pluralize(@chat_sessions.size, "session") %>
+      </span>
+      <%= link_to new_chat_session_path, class: "btn btn--primary btn--mono btn--sm" do %>
+        New chat
+      <% end %>
+    </div>
   </header>
 
   <% if @chat_sessions.any? %>
-    <ul class="flex flex-column gap-half">
+    <ol class="atelier-manifest atelier-manifest--sessions">
       <% @chat_sessions.each do |session| %>
-        <li class="pad-block-half flex justify-between align-center">
-          <%= link_to session.title.presence || "(untitled)", session %>
-          <span class="txt-subtle txt-x-small">
-            <%= session.model %> · <%= time_ago_in_words(session.last_active_at || session.created_at) %> ago
+        <li class="atelier-manifest__row<%= ' atelier-manifest__row--pinned' if session.pinned? %>">
+          <span class="atelier-manifest__pin" aria-hidden="true"><%= "·" unless session.pinned? %></span>
+          <span class="routing-id"
+                title="Session <%= session.id %>">
+            S-<%= sprintf("%04d", session.id) %>
           </span>
+          <%= link_to chat_session_path(session),
+                      class: "atelier-manifest__primary#{' atelier-manifest__primary--untitled' if session.title.blank?}" do %>
+            <%= session.title.presence || "(untitled)" %>
+          <% end %>
+          <span class="specimen-tag">
+            <span class="specimen-tag__label"><%= session.provider %></span>
+            <span class="specimen-tag__value"><%= session.model %></span>
+          </span>
+          <span class="atelier-manifest__cell" aria-hidden="true"></span>
+          <time class="atelier-manifest__cell--time"
+                datetime="<%= (session.last_active_at || session.created_at).iso8601 %>"
+                title="<%= (session.last_active_at || session.created_at).iso8601 %>">
+            <%= time_ago_in_words(session.last_active_at || session.created_at) %>
+          </time>
         </li>
       <% end %>
-    </ul>
+    </ol>
   <% else %>
-    <p class="txt-subtle">No chats yet.</p>
+    <p class="atelier-manifest__empty">
+      No sessions on file. Press <kbd>⌘</kbd><kbd>K</kbd> to dispatch a new chat.
+    </p>
   <% end %>
 </section>

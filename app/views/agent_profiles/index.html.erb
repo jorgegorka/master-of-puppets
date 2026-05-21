@@ -1,34 +1,84 @@
 <% content_for :title, "Agent profiles" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1>Agent profiles</h1>
-    <div class="flex gap-half">
-      <%= link_to "+ New profile", new_agent_profile_path, class: "btn" %>
-      <%= button_to "Sync from YAML", agent_profiles_sync_path, method: :post, class: "btn btn-secondary" %>
+<%
+  enabled_count  = @profiles.count(&:enabled?)
+  online_count   = @profiles.count(&:online?)
+%>
+
+<section class="swarm-page">
+  <header class="atelier-head atelier-head--lg">
+    <div class="atelier-head__chrome">
+      <span class="routing-id atelier-head__id">SWARM / AGENTS</span>
+      <% if online_count.positive? %>
+        <span class="signal-lamp" aria-hidden="true">
+          <span class="signal-lamp__dot"></span>
+          <span><%= online_count %> online</span>
+        </span>
+      <% end %>
+      <span class="atelier-head__chrome-meta">
+        <span><%= enabled_count %> enabled · <%= @profiles.size %> total</span>
+      </span>
+    </div>
+    <div class="atelier-head__main">
+      <div class="atelier-head__heading">
+        <span class="atelier-head__eyebrow">
+          <span aria-hidden="true">— 01</span>
+          <span>Agent roster</span>
+        </span>
+        <h1 class="atelier-head__title">Agent profiles</h1>
+      </div>
+      <div class="atelier-head__actions">
+        <%= button_to "Sync from YAML", agent_profiles_sync_path,
+                      method: :post, class: "btn btn--mono btn--sm" %>
+        <%= link_to "New profile", new_agent_profile_path,
+                    class: "btn btn--primary btn--sm" %>
+      </div>
     </div>
   </header>
 
-  <% if flash[:notice] %><p role="status"><%= flash[:notice] %></p><% end %>
-  <% if flash[:alert]  %><p role="alert"><%= flash[:alert] %></p><% end %>
+  <% if flash[:notice] %>
+    <p role="status" class="swarm-flash"><%= flash[:notice] %></p>
+  <% end %>
+  <% if flash[:alert] %>
+    <p role="alert" class="swarm-flash swarm-flash--alert"><%= flash[:alert] %></p>
+  <% end %>
 
   <% if @profiles.any? %>
-    <ul class="flex flex-column gap-half">
-      <% @profiles.each do |profile| %>
-        <li class="pad-block-half flex justify-between align-center">
-          <div>
-            <%= link_to profile.display_name, agent_profile_path(profile) %>
-            <span class="txt-subtle txt-x-small">
-              <%= profile.role %> · <%= profile.model %>
-            </span>
-          </div>
-          <span class="txt-x-small <%= profile.enabled? ? "txt-positive" : "txt-subtle" %>">
-            <%= profile.enabled? ? "enabled" : "disabled" %>
+    <ol class="agent-roster">
+      <% @profiles.each do |profile| -%>
+        <li class="agent-roster__row <%= "agent-roster__row--disabled" unless profile.enabled? %>">
+          <span class="agent-roster__status agent-roster__status--<%= profile.status %>"
+                aria-label="<%= profile.status %>"></span>
+          <%= link_to profile.display_name, agent_profile_path(profile),
+                      class: "agent-roster__name" %>
+          <span class="specimen-tag">
+            <span class="specimen-tag__label">role</span>
+            <span class="specimen-tag__value"><%= profile.role %></span>
+          </span>
+          <span class="specimen-tag">
+            <span class="specimen-tag__label"><%= profile.provider %></span>
+            <span class="specimen-tag__value"><%= profile.model %></span>
+          </span>
+          <span class="agent-roster__skills">
+            <span class="nums"><%= profile.skills.size %></span>
+            <span class="agent-roster__skills-suffix">skills</span>
+          </span>
+          <span class="badge <%= profile.enabled? ? "badge--ok" : "badge--ghost" %>">
+            <%= profile.enabled? ? "Enabled" : "Disabled" %>
           </span>
         </li>
-      <% end %>
-    </ul>
+      <% end -%>
+    </ol>
   <% else %>
-    <p class="txt-subtle">No agent profiles yet. Click <em>Sync from YAML</em> to load the roster from <code>db/seeds/agent_profiles.yml</code>.</p>
+    <section class="swarm-empty">
+      <p class="swarm-empty__eyebrow">No profiles registered</p>
+      <h2 class="swarm-empty__title">The roster is empty.</h2>
+      <p class="swarm-empty__body">
+        Press <strong>Sync from YAML</strong> to load the roster from
+        <code>db/seeds/agent_profiles.yml</code>, or create a new profile by hand.
+      </p>
+      <%= link_to "New profile", new_agent_profile_path,
+                  class: "btn btn--primary btn--sm" %>
+    </section>
   <% end %>
 </section>

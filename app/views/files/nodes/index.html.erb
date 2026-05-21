@@ -1,12 +1,48 @@
 <% content_for :title, "Files: #{@rel}" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1><%= @rel %></h1>
-    <%= link_to "← Files", files_path %>
+<section class="workbench">
+  <header class="atelier-head atelier-head--rule">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <span>Workbench / Files</span>
+        <span>·</span>
+        <span><%= @rel %></span>
+      </p>
+      <h1 class="atelier-head__title"><%= File.basename(@rel) %></h1>
+      <p class="atelier-head__caption">
+        <span class="browser__breadcrumb">
+          <span>workspace</span>
+          <span class="browser__breadcrumb-sep">/</span>
+          <span class="browser__breadcrumb-current"><%= @rel %></span>
+        </span>
+      </p>
+    </div>
+    <div class="atelier-head__actions">
+      <%= link_to "← Workspace", files_path, class: "btn btn--ghost btn--mono btn--sm" %>
+    </div>
   </header>
 
-  <ul class="flex flex-column gap-quarter">
-    <%= render partial: "files/node", collection: @tree, as: :node %>
-  </ul>
+  <% if @tree.empty? %>
+    <p class="workbench__empty">Directory is empty.</p>
+  <% else %>
+    <ul class="atelier-manifest atelier-manifest--soft">
+      <% @tree.each_with_index do |node, idx| %>
+        <li class="atelier-manifest__row">
+          <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+          <span class="routing-id">
+            <%= node.directory ? "D" : "F" %>-<%= sprintf("%04d", idx + 1) %>
+          </span>
+          <%= link_to files_node_path(node.path), class: "atelier-manifest__primary atelier-manifest__primary--mono" do %>
+            <%= node.name %><% if node.directory %><span class="tree__directory-suffix">/</span><% end %>
+          <% end %>
+          <span class="atelier-manifest__cell atelier-manifest__cell--mute">
+            <%= node.directory ? "directory" : "file" %>
+          </span>
+          <span class="atelier-manifest__cell">
+            <%= node.size_bytes ? number_to_human_size(node.size_bytes) : "—" %>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
 </section>

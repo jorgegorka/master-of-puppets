@@ -1,7 +1,30 @@
-<li id="<%= dom_id(run) %>" class="card">
-  <span><%= run.scheduled_job.name %></span>
-  <%= link_to run.created_at.iso8601, scheduled_job_run_path(run.scheduled_job, run) %>
-  <span class="badge <%= run.status_badge_modifier %>"><%= run.status %></span>
-  <span class="txt-subtle"><%= run.duration_seconds %>s</span>
-  <span class="txt-subtle">$<%= run.cost_usd %></span>
+<%
+  index ||= nil
+  duration = run.duration_seconds
+  cost     = run.cost_usd.to_f
+%>
+<li id="<%= dom_id(run) %>" class="atelier-manifest__row">
+  <% if index %>
+    <span class="index-mark"><%= sprintf("%02d", index) %></span>
+  <% end %>
+  <%= link_to "R-#{sprintf("%04d", run.id)}",
+              scheduled_job_run_path(run.scheduled_job, run),
+              class: "routing-id#{run.running? ? " routing-id--live" : ""}" %>
+  <span class="badge badge--<%= run.status %>"><%= run.status %></span>
+  <time class="atelier-manifest__cell--time"
+        datetime="<%= run.created_at.iso8601 %>"
+        title="<%= run.created_at.iso8601 %>">
+    <%= run.created_at.strftime("%Y-%m-%d %H:%M:%S") %>
+  </time>
+  <span class="atelier-manifest__cell">
+    <span class="atelier-manifest__cell-label">dur</span>
+    <% if duration %>
+      <%= sprintf("%.1f", duration) %><span class="atelier-manifest__cell-label">s</span>
+    <% else %>
+      —
+    <% end %>
+  </span>
+  <span class="atelier-manifest__cell atelier-manifest__cell--brass">
+    <span class="atelier-manifest__cell-label">$</span><%= sprintf("%.4f", cost) %>
+  </span>
 </li>

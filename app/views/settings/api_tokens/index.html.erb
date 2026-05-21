@@ -1,46 +1,88 @@
 <% content_for :title, "API tokens" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1>API tokens</h1>
-    <%= link_to "← Settings", settings_path %>
+<section class="console console--narrow">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <%= link_to "Settings", settings_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>API tokens</span>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span><%= @api_tokens.size.to_s.rjust(2, "0") %> active</span>
+      </p>
+      <h1 class="atelier-head__title">API tokens</h1>
+      <p class="atelier-head__caption">
+        Bearer tokens for the OpenAI-compatible API. Tokens are shown once on creation.
+      </p>
+    </div>
+    <div class="atelier-head__actions">
+      <%= link_to "+ New token", new_settings_api_token_path, class: "btn btn--primary btn--mono" %>
+    </div>
   </header>
 
-  <% if flash[:notice] %><p role="status" class="txt-positive"><%= flash[:notice] %></p><% end %>
-  <% if flash[:alert]  %><p role="alert"  class="txt-negative"><%= flash[:alert]  %></p><% end %>
+  <% if flash[:notice] %><p role="status" class="console-flash console-flash--ok"><%= flash[:notice] %></p><% end %>
+  <% if flash[:alert]  %><p role="alert"  class="console-flash console-flash--alert"><%= flash[:alert]  %></p><% end %>
 
   <% if flash[:revealed_token] %>
-    <article class="surface pad margin-block" role="alert">
-      <p><strong>New token</strong> — copy this value now. You won't see it again.</p>
-      <pre class="pad-half"><code><%= flash[:revealed_token] %></code></pre>
+    <article class="reveal-strip" role="alert">
+      <span class="reveal-strip__label">Issued · copy now</span>
+      <pre class="reveal-strip__value"><code><%= flash[:revealed_token] %></code></pre>
+      <p class="reveal-strip__note">
+        This is the only time the secret will be displayed. Store it somewhere safe.
+      </p>
     </article>
   <% end %>
 
-  <p class="margin-block">
-    <%= link_to "New token", new_settings_api_token_path %>
-  </p>
+  <section class="console-section">
+    <header class="console-section__head">
+      <h2 class="console-section__title">
+        <span class="console-section__eyebrow">01</span>
+        Active tokens
+      </h2>
+      <span class="console-section__meta"><%= pluralize(@api_tokens.size, "token") %></span>
+    </header>
 
-  <% if @api_tokens.any? %>
-    <ul class="flex flex-column gap-half">
-      <% @api_tokens.each do |token| %>
-        <li class="flex justify-between align-center pad-block-half">
-          <span>
-            <%= token.name %>
-            <span class="txt-subtle txt-x-small">— prefix <%= token.prefix %></span>
-          </span>
-          <span class="flex gap align-center">
-            <span class="txt-subtle txt-x-small">
-              <%= token.last_used_at ? "Last used #{time_ago_in_words(token.last_used_at)} ago" : "Never used" %>
+    <% if @api_tokens.any? %>
+      <ol class="atelier-manifest atelier-manifest--tokens">
+        <% @api_tokens.each_with_index do |token, idx| %>
+          <li class="atelier-manifest__row">
+            <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+            <span class="routing-id">T-<%= sprintf("%04d", token.id) %></span>
+            <span class="atelier-manifest__primary"><%= token.name %></span>
+            <code class="mono-cell" title="prefix"><%= token.prefix %>…</code>
+            <% scopes = Array(token.scopes) %>
+            <% if scopes.any? %>
+              <span class="specimen-tag">
+                <span class="specimen-tag__label">scopes</span>
+                <span class="specimen-tag__value"><%= scopes.join(", ") %></span>
+              </span>
+            <% else %>
+              <span class="specimen-tag">
+                <span class="specimen-tag__label">scopes</span>
+                <span class="specimen-tag__value">full</span>
+              </span>
+            <% end %>
+            <% if token.last_used_at %>
+              <time class="atelier-manifest__cell--time"
+                    datetime="<%= token.last_used_at.iso8601 %>"
+                    title="<%= token.last_used_at.iso8601 %>">
+                <span class="atelier-manifest__cell-label">used</span><%= time_ago_in_words(token.last_used_at) %>
+              </time>
+            <% else %>
+              <span class="atelier-manifest__cell atelier-manifest__cell--mute">
+                <span class="atelier-manifest__cell-label">used</span>never
+              </span>
+            <% end %>
+            <span class="atelier-manifest__actions">
+              <%= button_to "Revoke", settings_api_token_path(token), method: :delete,
+                            data: { turbo_confirm: "Revoke #{token.name}?" },
+                            class: "btn btn--destructive btn--sm btn--mono" %>
             </span>
-            <%= button_to "Revoke", settings_api_token_path(token),
-                          method: :delete,
-                          data: { turbo_confirm: "Revoke #{token.name}?" },
-                          class: "btn btn-danger" %>
-          </span>
-        </li>
-      <% end %>
-    </ul>
-  <% else %>
-    <p class="txt-subtle">No tokens yet.</p>
-  <% end %>
+          </li>
+        <% end %>
+      </ol>
+    <% else %>
+      <p class="console-section__empty">No tokens issued yet.</p>
+    <% end %>
+  </section>
 </section>

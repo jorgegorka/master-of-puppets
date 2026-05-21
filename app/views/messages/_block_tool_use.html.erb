@@ -1,6 +1,12 @@
-<aside class="block block--tool-use" data-block-index="<%= index %>" data-block-type="tool_use">
+<aside class="block block--tool-use"
+       data-block-index="<%= index %>"
+       data-block-type="tool_use"
+       data-tool-name="<%= block["name"] || block[:name] %>">
   <strong>tool:</strong> <%= block["name"] || block[:name] %>
-  <% if block["input"].is_a?(Hash) %>
-    <pre class="txt-x-small"><%= JSON.pretty_generate(block["input"]) %></pre>
+  <% input = block["input"] || block[:input] %>
+  <% if input.is_a?(Hash) && input.any? %>
+    <pre><%= JSON.pretty_generate(input) %></pre>
+  <% elsif input.is_a?(Hash) %>
+    <pre>{}</pre>
   <% end %>
 </aside>

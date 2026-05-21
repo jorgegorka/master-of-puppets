@@ -1,9 +1,19 @@
 <% content_for :title, "Edit #{@scheduled_job.name}" %>
 
-<section class="pad-section max-width">
-  <header class="flex justify-between align-center margin-block-end">
-    <h1>Edit <%= @scheduled_job.name %></h1>
-    <%= link_to "Back", scheduled_job_path(@scheduled_job), class: "btn btn--ghost" %>
+<section class="console console--narrow">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <%= link_to "Jobs", scheduled_jobs_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <%= link_to "J-#{sprintf("%04d", @scheduled_job.id)}",
+                    scheduled_job_path(@scheduled_job),
+                    class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>Edit</span>
+      </p>
+      <h1 class="atelier-head__title">Edit <%= @scheduled_job.name %></h1>
+    </div>
   </header>
 
   <%= render "form", scheduled_job: @scheduled_job %>

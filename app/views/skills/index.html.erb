@@ -5,29 +5,39 @@
     which would tear down the cable subscription. Keep it at the top. %>
 <%= turbo_stream_from "skills" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1>Skills</h1>
+<section class="workbench">
+  <header class="atelier-head atelier-head--rule">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <span>Workbench / Skills</span>
+        <span>·</span>
+        <span>$MOP_HOME/skills</span>
+      </p>
+      <h1 class="atelier-head__title">Skills</h1>
+    </div>
+    <div class="atelier-head__actions">
+      <%= form_with(url: skills_path, method: :get, local: true, class: "browser__tree-form", style: "padding: 0; border: 0; min-inline-size: 18rem;") do |f| %>
+        <%= f.text_field :q,
+              id: "skills_q",
+              value: @query,
+              placeholder: "skill name or body",
+              "aria-label": "Search skills",
+              data: {
+                controller: "autocomplete",
+                autocomplete_url_value: skills_path,
+                autocomplete_frame_value: "skill-results",
+                action: "input->autocomplete#update"
+              } %>
+        <%= f.submit "Search" %>
+      <% end %>
+    </div>
   </header>
-
-  <%= form_with(url: skills_path, method: :get, local: true, class: "pad-block") do |f| %>
-    <%= f.label :q, "Search skills…", for: "skills_q" %>
-    <%= f.text_field :q,
-          id: "skills_q",
-          value: @query,
-          placeholder: "skill name or body",
-          data: {
-            controller: "autocomplete",
-            autocomplete_url_value: skills_path,
-            autocomplete_frame_value: "skill-results",
-            action: "input->autocomplete#update"
-          } %>
-    <%= f.submit "Search" %>
-  <% end %>
 
   <%= turbo_frame_tag "skill-results", target: "_top" do %>
     <% if @skills.empty? && @query.present? %>
-      <p class="txt-subtle">No skills matched <%= @query.inspect %>.</p>
+      <p class="workbench__empty">
+        No skills matched <%= @query.inspect %>.
+      </p>
     <% else %>
       <div id="skills_list">
         <%= render partial: "skills/list", locals: { skills_by_category: @skills.group_by(&:category) } %>

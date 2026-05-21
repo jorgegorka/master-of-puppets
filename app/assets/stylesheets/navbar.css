@@ -11,38 +11,67 @@
     --navbar-link-color:  var(--color-ink-soft);
     --navbar-link-hover:  var(--color-ink);
     --navbar-link-active: var(--color-ink);
-    --navbar-bg:          color-mix(in oklch, var(--color-canvas) 78%, transparent);
-    --navbar-border:      color-mix(in oklch, var(--color-rule) 80%, transparent);
+    --navbar-bg:          color-mix(in oklch, var(--color-canvas-sunken) 82%, transparent);
+    --navbar-border:      var(--color-steel-soft);
 
     position:           sticky;
     inset-block-start:  0;
     z-index:            var(--z-nav);
     inline-size:        100%;
     background:         var(--navbar-bg);
-    backdrop-filter:    saturate(180%) blur(14px);
-    -webkit-backdrop-filter: saturate(180%) blur(14px);
+    backdrop-filter:    saturate(160%) blur(16px);
+    -webkit-backdrop-filter: saturate(160%) blur(16px);
     border-block-end:   1px solid var(--navbar-border);
     isolation:          isolate;
   }
 
+  /* The "armed" routing line along the navbar's bottom edge.
+     A steel hairline with a slow cyan trace pulsing left-to-right
+     so the chrome always reads as a powered circuit. */
   .navbar::before {
-    /* a hairline of signal-amber along the bottom edge — the "armed
-       indicator" reading; never the full color of the rule */
     content: "";
     position: absolute;
     inset-inline: 0;
-    inset-block-end: 0;
+    inset-block-end: -1px;
     block-size: 1px;
     background: linear-gradient(
       to right,
-      transparent,
-      color-mix(in oklch, var(--color-signal) 35%, transparent) 12%,
-      color-mix(in oklch, var(--color-signal) 60%, transparent) 50%,
-      color-mix(in oklch, var(--color-signal) 35%, transparent) 88%,
-      transparent
+      transparent 0%,
+      color-mix(in oklch, var(--color-steel) 40%, transparent) 8%,
+      color-mix(in oklch, var(--color-steel) 60%, transparent) 50%,
+      color-mix(in oklch, var(--color-steel) 40%, transparent) 92%,
+      transparent 100%
     );
-    opacity: 0.85;
     pointer-events: none;
+  }
+  .navbar::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-end: -1px;
+    block-size: 1px;
+    inline-size: 18%;
+    background: linear-gradient(
+      to right,
+      transparent 0%,
+      var(--color-signal-trace) 40%,
+      var(--color-signal) 50%,
+      var(--color-signal-trace) 60%,
+      transparent 100%
+    );
+    box-shadow: 0 0 6px var(--color-signal-glow);
+    animation: navbar-trace 7.5s var(--ease-in-out-quint) infinite;
+    pointer-events: none;
+  }
+  @keyframes navbar-trace {
+    0%   { transform: translateX(-30%); opacity: 0; }
+    10%  { opacity: 1; }
+    50%  { opacity: 1; }
+    90%  { opacity: 0.5; }
+    100% { transform: translateX(560%); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .navbar::after { animation: none; opacity: 0.4; transform: translateX(50%); }
   }
 
   /* ---------- Top row ---------- */
@@ -55,15 +84,16 @@
     padding-inline:    var(--navbar-pad-inline);
     max-inline-size:   var(--main-width-fluid, var(--main-width-wide));
     margin-inline:     auto;
+    border-block-end:  1px solid color-mix(in oklch, var(--color-steel-soft) 65%, transparent);
   }
 
   /* ---------- Brand ---------- */
   .navbar__brand {
     display:           inline-flex;
     align-items:       center;
-    gap:               0.7ch;
-    padding-inline-end: 1.2ch;
-    border-inline-end: 1px solid var(--color-rule);
+    gap:               0.85ch;
+    padding-inline-end: 1.4ch;
+    border-inline-end: 1px solid var(--color-steel-soft);
     color:             var(--color-ink);
     text-decoration:   none;
     font-family:       var(--font-display);
@@ -72,6 +102,7 @@
   .navbar__brand:hover { text-decoration: none; color: var(--color-ink); }
 
   .navbar__mark {
+    position:       relative;
     display:        inline-flex;
     align-items:    center;
     justify-content: center;
@@ -79,6 +110,19 @@
     block-size:     1.7em;
     color:          var(--color-signal);
     flex-shrink:    0;
+  }
+  /* A single brass rivet at the mark's lower-right corner — the
+     "powered" indicator that signals the system is on. */
+  .navbar__mark::after {
+    content: "";
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    inline-size: 3px;
+    block-size: 3px;
+    background: var(--color-brass);
+    border-radius: 50%;
+    box-shadow: 0 0 4px color-mix(in oklch, var(--color-brass) 70%, transparent);
   }
 
   .navbar__wordmark {
@@ -136,6 +180,9 @@
     background: color-mix(in oklch, var(--color-canvas-raise) 65%, transparent);
     text-decoration: none;
   }
+  /* Cyan tick that punches through the top-row hairline at the
+     active link. Sits exactly on the rule so it reads as a
+     calibrated selector on a precision instrument. */
   .navbar__link::after {
     content: "";
     position: absolute;
@@ -143,6 +190,7 @@
     inset-block-end: -1px;
     block-size: 2px;
     background: var(--color-signal);
+    box-shadow: 0 0 6px var(--color-signal-glow);
     opacity: 0;
     transform: scaleX(0.4);
     transform-origin: center;
@@ -279,7 +327,7 @@
     inline-size:    1.5rem;
     block-size:     1.5rem;
     background:     var(--color-signal);
-    color:          oklch(15% 0.01 60);
+    color:          var(--color-signal-ink);
     border-radius:  var(--radius-sm);
     font-family:    var(--font-mono);
     font-size:      0.75rem;
@@ -397,21 +445,23 @@
     border-color: color-mix(in oklch, var(--color-negative) 50%, transparent);
   }
 
-  /* ---------- Ticker strip ---------- */
+  /* ---------- Ticker strip ----------
+     The instrument row beneath the navbar. Each cell is divided
+     by a steel hairline; tabular numerals; the spend cell glows
+     in aged brass; the status lamp is the navbar's signal lamp. */
   .navbar__ticker {
     display:           flex;
-    align-items:       center;
+    align-items:       stretch;
     justify-content:   space-between;
-    gap:               1.5ch;
-    padding-block:     0.35rem;
+    gap:               0;
+    padding-block:     0;
     padding-inline:    var(--navbar-pad-inline);
     max-inline-size:   var(--main-width-fluid, var(--main-width-wide));
     margin-inline:     auto;
-    border-block-start: 1px solid color-mix(in oklch, var(--color-rule) 40%, transparent);
     background: linear-gradient(
       to bottom,
       transparent,
-      color-mix(in oklch, var(--color-canvas-sunken) 30%, transparent)
+      color-mix(in oklch, var(--color-canvas-sunken) 35%, transparent)
     );
     font-family:       var(--font-mono);
     font-size:         var(--text-micro);
@@ -419,7 +469,7 @@
   }
   .navbar__ticker-list {
     display:         flex;
-    gap:             2ch;
+    gap:             0;
     margin:          0;
     padding:         0;
     list-style:      none;
@@ -429,10 +479,17 @@
   .navbar__ticker-list::-webkit-scrollbar { display: none; }
 
   .navbar__ticker-item {
-    display:     inline-flex;
-    align-items: baseline;
-    gap:         0.7ch;
-    white-space: nowrap;
+    display:        inline-flex;
+    align-items:    baseline;
+    gap:            0.7ch;
+    padding-block:  0.4rem;
+    padding-inline: 1.1ch;
+    white-space:    nowrap;
+    border-inline-start: 1px solid color-mix(in oklch, var(--color-steel-soft) 50%, transparent);
+  }
+  .navbar__ticker-item:first-of-type {
+    border-inline-start: 0;
+    padding-inline-start: 0;
   }
   .navbar__ticker-label {
     text-transform: uppercase;
@@ -451,11 +508,16 @@
     letter-spacing: var(--tracking-caps);
     font-size: 0.85em;
   }
+  /* The "Today" spend cell — brass, because money is a metal. */
+  .navbar__ticker-item--wide .navbar__ticker-value { color: var(--color-brass); }
 
   .navbar__ticker-status {
     display:     inline-flex;
     align-items: center;
     gap:         0.7ch;
+    padding-block: 0.4rem;
+    padding-inline-start: 1.1ch;
+    border-inline-start: 1px solid color-mix(in oklch, var(--color-steel-soft) 50%, transparent);
     color:       var(--color-ink-soft);
     text-transform: uppercase;
     letter-spacing: var(--tracking-caps);
@@ -467,16 +529,17 @@
     border-radius: 50%;
     background: var(--color-signal);
     box-shadow: 0 0 0 0 var(--color-signal-glow);
-    animation: ticker-pulse 2.4s var(--ease-out-quart) infinite;
+    animation: ticker-pulse 2.6s var(--ease-out-quart) infinite;
   }
   .navbar__ticker-status[data-state="armed"] .navbar__ticker-dot {
     background: var(--color-signal);
   }
   .navbar__ticker-status[data-state="degraded"] {
-    color: var(--color-negative);
+    color: var(--color-burgundy);
   }
   .navbar__ticker-status[data-state="degraded"] .navbar__ticker-dot {
-    background: var(--color-negative);
+    background: var(--color-burgundy);
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--color-burgundy) 50%, transparent);
   }
   @keyframes ticker-pulse {
     0%, 100% { box-shadow: 0 0 0 0 var(--color-signal-glow); }

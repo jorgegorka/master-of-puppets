@@ -1,9 +1,19 @@
 <% content_for :title, "Edit #{@mcp_server.name}" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1>Edit <%= @mcp_server.name %></h1>
-    <%= link_to "Back", mcp_server_path(@mcp_server), class: "btn btn-secondary" %>
+<section class="console console--narrow">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <%= link_to "MCP servers", mcp_servers_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <%= link_to "M-#{sprintf("%04d", @mcp_server.id)}",
+                    mcp_server_path(@mcp_server),
+                    class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>Edit</span>
+      </p>
+      <h1 class="atelier-head__title">Edit <%= @mcp_server.name %></h1>
+    </div>
   </header>
 
   <%= render "form", mcp_server: @mcp_server %>

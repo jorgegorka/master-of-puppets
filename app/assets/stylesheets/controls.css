@@ -1,0 +1,766 @@
+@layer modules {
+  /* ============================================================
+     Controls — operational config surfaces.
+     ------------------------------------------------------------
+     Owns: scheduled jobs (cron), MCP servers, settings (theme +
+     accent + providers + API tokens). Composes the atelier
+     primitives — atelier-head, atelier-manifest, atelier-dl,
+     routing-id, index-mark, instrument-strip, atelier-panel,
+     signal-lamp, specimen-tag — with a few module-specific
+     structures:
+
+       - .console-form          mono-label vertical form stack
+       - .form-grid             pairs side-by-side at wide widths
+       - .form-output           cron-preview output styled like a
+                                relay readout
+       - .settings-shell        split-edge style settings layout
+                                (rail of section labels + active
+                                pane)
+       - .reveal-strip          warning band for newly-issued
+                                secrets that must be copied now
+
+     No new tokens, no new primitives. Hard corners. Steel
+     hairlines. Tabular numerals on every operational value.
+     ============================================================ */
+
+  /* ---------- Page shell ---------- */
+  .console {
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--block-space-double);
+    padding-block:  var(--block-space-double);
+    padding-inline: var(--gutter-app);
+    max-inline-size: var(--main-width-wide);
+    margin-inline:  auto;
+  }
+  .console--narrow {
+    max-inline-size: var(--main-width-narrow);
+  }
+
+  /* The page header lives in atelier.css as .atelier-head — the
+     .console wrapper drops the head's bottom margin since the
+     wrapper's gap-double handles spacing to the next section. */
+  .console .atelier-head { --head-margin-end: 0; }
+
+  /* ---------- Console section primitive ---------- */
+  .console-section {
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--block-space-half);
+  }
+  .console-section__head {
+    display:           grid;
+    grid-template-columns: 1fr auto;
+    align-items:       baseline;
+    gap:               1.5ch;
+    padding-block-end: var(--block-space-half);
+    border-block-end:  var(--hairline);
+  }
+  .console-section__title {
+    margin:        0;
+    display:       inline-flex;
+    align-items:   baseline;
+    gap:           1ch;
+    font-family:   var(--font-display);
+    font-size:     var(--text-lg);
+    font-weight:   500;
+    letter-spacing: -0.012em;
+    color:         var(--color-ink);
+  }
+  .console-section__eyebrow {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+  .console-section__meta {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+  .console-section__empty {
+    margin:        0;
+    padding-block: var(--block-space);
+    font-family:   var(--font-mono);
+    font-size:     var(--text-xs);
+    color:         var(--color-ink-mute);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+  }
+  .console-section__actions {
+    margin-block-start: var(--block-space-half);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6ch;
+  }
+
+  /* ---------- Flashes (config surfaces) ---------- */
+  .console-flash {
+    margin: 0;
+    padding-block:   0.55rem;
+    padding-inline:  0.9rem;
+    border:          1px solid var(--color-rule);
+    background:      var(--color-canvas-raise);
+    color:           var(--color-ink-soft);
+    font-family:     var(--font-mono);
+    font-size:       var(--text-xs);
+    text-transform:  uppercase;
+    letter-spacing:  var(--tracking-caps);
+    border-radius:   var(--radius-sm);
+  }
+  .console-flash--ok {
+    color: var(--color-positive);
+    background: var(--color-positive-wash);
+    border-color: color-mix(in oklch, var(--color-positive) 40%, transparent);
+  }
+  .console-flash--alert {
+    color: var(--color-negative);
+    background: var(--color-negative-wash);
+    border-color: color-mix(in oklch, var(--color-negative) 45%, transparent);
+  }
+  .console-flash__list {
+    margin: 0;
+    padding-inline-start: 1.2em;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  /* ============================================================
+     Manifest column templates — atelier-manifest lives in
+     atelier.css; here we declare per-list grid templates as
+     modifiers on .atelier-manifest. Opt in via class on the ol so
+     a redesign of one list doesn't drag others along.
+     ============================================================ */
+  .atelier-manifest--jobs {
+    --manifest-columns:
+      auto       /* index */
+      auto       /* routing-id */
+      minmax(12ch, 1fr) /* name */
+      auto       /* cron */
+      auto       /* next-run */
+      auto       /* last-state badge */
+      auto;      /* actions */
+  }
+  .atelier-manifest--runs {
+    --manifest-columns:
+      auto       /* index */
+      auto       /* routing-id */
+      auto       /* state badge */
+      minmax(0, 1fr)  /* started/finished */
+      auto       /* duration */
+      auto;      /* cost */
+  }
+  .atelier-manifest--mcp {
+    --manifest-columns:
+      auto       /* index */
+      auto       /* routing-id */
+      minmax(12ch, 1fr) /* name */
+      minmax(10ch, 2fr) /* url */
+      auto       /* status badge */
+      auto       /* tool count */
+      auto;      /* actions */
+  }
+  .atelier-manifest--tokens {
+    --manifest-columns:
+      auto       /* index */
+      auto       /* routing-id */
+      minmax(8ch, 1fr) /* name */
+      auto       /* prefix */
+      auto       /* scopes */
+      auto       /* last-used */
+      auto;      /* revoke */
+  }
+  /* The first index-mark slot benefits from a tabular minimum so
+     "01", "12", "99" all align under a 3.5ch column. */
+  .atelier-manifest__row > .index-mark { min-inline-size: 3.5ch; }
+
+  /* On narrow viewports the per-list templates collapse to a
+     4-col grid; secondary cells re-flow to the next row indented
+     to the start of the primary column. */
+  @media (max-width: 64rem) {
+    .atelier-manifest--jobs,
+    .atelier-manifest--runs,
+    .atelier-manifest--mcp,
+    .atelier-manifest--tokens {
+      --manifest-columns: auto auto 1fr auto;
+    }
+    .atelier-manifest--jobs .atelier-manifest__row,
+    .atelier-manifest--runs .atelier-manifest__row,
+    .atelier-manifest--mcp .atelier-manifest__row,
+    .atelier-manifest--tokens .atelier-manifest__row {
+      grid-auto-flow: row;
+      row-gap: 0.4rem;
+    }
+    .atelier-manifest--jobs .atelier-manifest__row > .atelier-manifest__cell:not(.atelier-manifest__cell--state):not(.atelier-manifest__actions),
+    .atelier-manifest--runs .atelier-manifest__row > .atelier-manifest__cell:not(.atelier-manifest__cell--state):not(.atelier-manifest__actions),
+    .atelier-manifest--mcp .atelier-manifest__row > .atelier-manifest__cell:not(.atelier-manifest__cell--state):not(.atelier-manifest__actions),
+    .atelier-manifest--tokens .atelier-manifest__row > .atelier-manifest__cell:not(.atelier-manifest__cell--state):not(.atelier-manifest__actions) {
+      grid-column:           1 / -1;
+      padding-inline-start:  calc(3.5ch + 7ch + 1.2ch);
+    }
+    .atelier-manifest__actions { grid-column: 4; grid-row: 1; }
+  }
+
+  /* ---------- Mono code cell (cron expressions, URLs) ---------- */
+  .mono-cell {
+    font-family:   var(--font-mono);
+    font-size:     var(--text-xs);
+    color:         var(--color-ink);
+    background:    var(--color-canvas-sunken);
+    border:        1px solid var(--color-rule);
+    padding-block: 0.15em;
+    padding-inline: 0.55em;
+    border-radius: var(--radius-sm);
+    font-variant-numeric: tabular-nums;
+    white-space:   nowrap;
+    overflow:      hidden;
+    text-overflow: ellipsis;
+    max-inline-size: 36ch;
+    display:       inline-block;
+  }
+  .mono-cell--block {
+    display:        block;
+    max-inline-size: 100%;
+    white-space:    pre;
+    padding-block:  0.65rem;
+    padding-inline: 0.9rem;
+    font-size:      var(--text-sm);
+  }
+  .mono-cell--lg {
+    font-size: var(--text-md);
+    padding-block: 0.9rem;
+    padding-inline: 1.1rem;
+  }
+  .mono-cell--url {
+    max-inline-size: 32ch;
+    text-overflow: ellipsis;
+    color: var(--color-ink-soft);
+  }
+
+  /* ============================================================
+     Console form — vertical mono-labelled stack. Used by the
+     scheduled-jobs form, MCP form, settings, providers, new
+     token. Bare <label> inheritance from base.css already gives
+     us mono caps; this layer adds spacing + grouping.
+     ============================================================ */
+  .console-form {
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--block-space);
+    max-inline-size: 48rem;
+  }
+  .console-form__field {
+    display:        flex;
+    flex-direction: column;
+    gap:            0.4rem;
+  }
+  .console-form__label {
+    display:        inline-flex;
+    align-items:    baseline;
+    gap:            0.6ch;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+  }
+  .console-form__hint {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color: var(--color-ink-mute);
+  }
+  .console-form__hint--signal {
+    color: var(--color-signal);
+  }
+  .console-form__hint--negative {
+    color: var(--color-negative);
+  }
+  .console-form__check {
+    display:     inline-flex;
+    align-items: center;
+    gap:         0.7ch;
+  }
+  .console-form__check-label {
+    font-family: var(--font-mono);
+    font-size:   var(--text-xs);
+    color:       var(--color-ink-soft);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+  }
+  .console-form__row {
+    display:        grid;
+    grid-template-columns: 1fr 1fr;
+    gap:            var(--inline-space);
+  }
+  .console-form__actions {
+    display:     flex;
+    align-items: center;
+    gap:         0.6ch;
+    padding-block-start: var(--block-space-half);
+    border-block-start: var(--hairline);
+  }
+  .console-form__errors {
+    margin: 0;
+    padding-block:   0.55rem;
+    padding-inline:  0.8rem;
+    color:           var(--color-negative);
+    background:      var(--color-negative-wash);
+    border:          1px solid color-mix(in oklch, var(--color-negative) 40%, transparent);
+    border-radius:   var(--radius-sm);
+    font-family:     var(--font-mono);
+    font-size:       var(--text-xs);
+    list-style:      none;
+  }
+  .console-form__errors li {
+    padding-block: 0.15rem;
+  }
+
+  @media (max-width: 48rem) {
+    .console-form__row { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- Form output — cron preview readout ---------- */
+  .form-output {
+    display:        inline-flex;
+    align-items:    center;
+    gap:            0.8ch;
+    padding-block:  0.45rem;
+    padding-inline: 0.7rem;
+    background:     var(--color-canvas-sunken);
+    border:         1px dashed var(--color-rule);
+    border-radius:  var(--radius-sm);
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    color:          var(--color-ink-soft);
+    min-block-size: 2.1rem;
+    font-variant-numeric: tabular-nums;
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+  }
+  .form-output:empty::before {
+    content: "Awaiting cron expression";
+    color: var(--color-ink-mute);
+  }
+
+  /* ============================================================
+     Settings shell — split-edge feel: a left rail of section
+     labels and a right pane that owns the active section. The
+     rail is a mono-caps index; the pane is an atelier-panel.
+     ============================================================ */
+  .settings-shell {
+    display:        grid;
+    grid-template-columns: 16rem 1fr;
+    gap:            0;
+    align-items:    start;
+    border:         1px solid var(--color-rule);
+    background:     var(--color-canvas);
+    box-shadow:     var(--shadow-etched);
+  }
+  .settings-shell__rail {
+    display:        flex;
+    flex-direction: column;
+    gap:            0;
+    padding-block:  1.2rem;
+    padding-inline: 1.1rem;
+    background:     var(--color-canvas-sunken);
+    border-inline-end: var(--hairline);
+    min-block-size: 100%;
+  }
+  .settings-shell__rail-eyebrow {
+    margin: 0 0 0.8rem;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+  }
+  .settings-shell__rail-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .settings-shell__rail-link {
+    display:        flex;
+    align-items:    center;
+    gap:            0.7ch;
+    padding-block:  0.55rem;
+    padding-inline: 0.6rem;
+    color:          var(--color-ink-soft);
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    text-decoration: none;
+    border-inline-start: 2px solid transparent;
+    transition: color var(--duration-instant) var(--ease-out-quart),
+                background-color var(--duration-instant) var(--ease-out-quart);
+  }
+  .settings-shell__rail-link:hover {
+    color: var(--color-ink);
+    background: color-mix(in oklch, var(--color-canvas-raise) 50%, transparent);
+    text-decoration: none;
+  }
+  .settings-shell__rail-link--active {
+    color: var(--color-signal);
+    background: var(--color-signal-wash);
+    border-inline-start-color: var(--color-signal);
+  }
+  .settings-shell__rail-index {
+    color: var(--color-ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+  .settings-shell__rail-link--active .settings-shell__rail-index {
+    color: var(--color-signal);
+  }
+
+  .settings-shell__pane {
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--block-space);
+    padding-block:  1.3rem;
+    padding-inline: 1.4rem;
+    min-inline-size: 0;
+  }
+  .settings-shell__pane-head {
+    display:        flex;
+    flex-direction: column;
+    gap:            0.4rem;
+    padding-block-end: var(--block-space-half);
+    border-block-end:  var(--hairline);
+  }
+  .settings-shell__pane-eyebrow {
+    margin: 0;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+  .settings-shell__pane-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size:   var(--text-xl);
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    color:       var(--color-ink);
+  }
+
+  @media (max-width: 56rem) {
+    .settings-shell { grid-template-columns: 1fr; }
+    .settings-shell__rail {
+      border-inline-end: 0;
+      border-block-end: var(--hairline);
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 0;
+      padding-block: 0.8rem;
+    }
+    .settings-shell__rail-list { flex-direction: row; flex-wrap: wrap; gap: 0; }
+    .settings-shell__rail-link {
+      border-inline-start: 0;
+      border-block-end: 2px solid transparent;
+    }
+    .settings-shell__rail-link--active {
+      border-inline-start-color: transparent;
+      border-block-end-color: var(--color-signal);
+    }
+  }
+
+  /* ============================================================
+     Theme + accent pickers — render as a row of specimen-tags.
+     Each label is a radio; the active one carries the signal.
+     ============================================================ */
+  .swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 0.6rem;
+  }
+  .swatch {
+    display:        flex;
+    align-items:    center;
+    gap:            0.8ch;
+    padding-block:  0.55rem;
+    padding-inline: 0.7rem;
+    background:     var(--color-canvas-sunken);
+    border:         1px solid var(--color-rule);
+    cursor:         pointer;
+    transition:
+      border-color var(--duration-instant) var(--ease-out-quart),
+      background-color var(--duration-instant) var(--ease-out-quart);
+  }
+  .swatch:hover {
+    border-color: var(--color-rule-strong);
+    background:   var(--color-canvas-raise);
+  }
+  .swatch:has(input:checked) {
+    border-color: var(--color-signal);
+    background:   var(--color-signal-wash);
+  }
+  .swatch:has(input:focus-visible) {
+    outline: var(--focus-ring-size) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+  }
+  .swatch__chip {
+    inline-size: 1.1rem;
+    block-size:  1.1rem;
+    background:  var(--swatch-color, var(--color-canvas));
+    border:      1px solid var(--color-rule-strong);
+    flex-shrink: 0;
+  }
+  .swatch__chip--split {
+    /* Half-and-half tile that previews dark + light themes. */
+    background:
+      linear-gradient(
+        135deg,
+        var(--swatch-color-a, var(--color-carbon)) 0% 50%,
+        var(--swatch-color-b, var(--color-porcelain)) 50% 100%
+      );
+  }
+  .swatch__label {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink);
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .swatch input {
+    /* Visually hidden — the swatch itself reads as the control. */
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+  }
+
+  /* ============================================================
+     Reveal strip — appears once when a fresh API token is issued.
+     Cyan signal because this is the one chance to copy.
+     ============================================================ */
+  .reveal-strip {
+    display:        grid;
+    grid-template-columns: auto 1fr;
+    gap:            1ch 1.4ch;
+    padding-block:  0.9rem;
+    padding-inline: 1.1rem;
+    background:     var(--color-signal-wash);
+    border:         1px solid var(--color-signal);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklch, var(--color-signal) 25%, transparent),
+      0 0 24px var(--color-signal-glow);
+    align-items:    center;
+  }
+  .reveal-strip__label {
+    grid-row: 1;
+    grid-column: 1;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-signal-deep);
+    white-space:    nowrap;
+  }
+  .reveal-strip__value {
+    grid-row: 1;
+    grid-column: 2;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size:   var(--text-sm);
+    color:       var(--color-ink);
+    background:  var(--color-canvas);
+    border:      1px solid var(--color-signal);
+    padding-block: 0.35rem;
+    padding-inline: 0.6rem;
+    overflow: auto;
+    user-select: all;
+    word-break: break-all;
+  }
+  .reveal-strip__note {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin: 0;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-soft);
+  }
+
+  /* ============================================================
+     Scheduled-job show — instrument-strip + cron plate + recent
+     runs. The cron plate is a mono `atelier-panel` body with the
+     expression printed large.
+     ============================================================ */
+  .cron-plate {
+    display:        grid;
+    grid-template-columns: auto 1fr;
+    gap:            0 1.5ch;
+    align-items:    baseline;
+    padding-block:  0.4rem;
+  }
+  .cron-plate__expr {
+    margin: 0;
+    grid-row: 1;
+    grid-column: 1 / -1;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xl);
+    font-weight:    500;
+    color:          var(--color-ink);
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    user-select: all;
+  }
+  .cron-plate__next {
+    grid-row: 2;
+    grid-column: 1;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+  }
+  .cron-plate__next-value {
+    grid-row: 2;
+    grid-column: 2;
+    font-family:   var(--font-mono);
+    font-size:     var(--text-xs);
+    color:         var(--color-ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .cron-plate__next-value--signal { color: var(--color-signal); }
+
+  /* ============================================================
+     Job-run show — output is dark-canvas mono. Metadata renders
+     as a column of specimen-tags above the output panel.
+     ============================================================ */
+  .run-output {
+    margin: 0;
+    padding-block:  1rem;
+    padding-inline: 1.1rem;
+    background:     var(--color-canvas-deepest);
+    border:         1px solid var(--color-rule);
+    color:          var(--color-ink);
+    font-family:    var(--font-mono);
+    font-size:      var(--text-sm);
+    line-height:    1.5;
+    overflow:       auto;
+    max-block-size: 60vh;
+    white-space:    pre-wrap;
+    word-break:     break-word;
+  }
+  .run-output--empty {
+    color: var(--color-ink-mute);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    font-size: var(--text-xs);
+  }
+  .run-meta {
+    display:     flex;
+    flex-wrap:   wrap;
+    align-items: center;
+    gap:         0.5rem;
+  }
+
+  /* ============================================================
+     MCP show — tools rendered as a routing-list of mono rows
+     with index-marks, like a discovery transcript.
+     ============================================================ */
+  .tool-routing-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-block-start: var(--hairline);
+  }
+  .tool-routing-list__row {
+    display:        grid;
+    grid-template-columns: auto auto minmax(12ch, 1fr);
+    align-items:    baseline;
+    gap:            1.2ch;
+    padding-block:  0.55rem;
+    padding-inline: 0.2rem;
+    border-block-end: var(--hairline);
+    font-size:      var(--text-sm);
+  }
+  .tool-routing-list__name {
+    font-family: var(--font-mono);
+    font-size:   var(--text-sm);
+    color:       var(--color-ink);
+    font-weight: 500;
+  }
+  .tool-routing-list__desc {
+    color:     var(--color-ink-soft);
+    font-size: var(--text-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-inline-size: 0;
+  }
+
+  @media (max-width: 48rem) {
+    .tool-routing-list__row {
+      grid-template-columns: auto 1fr;
+    }
+    .tool-routing-list__desc {
+      grid-column: 1 / -1;
+      padding-inline-start: calc(3.5ch + 0.5ch);
+      white-space: normal;
+    }
+  }
+
+  /* ============================================================
+     Providers + ollama-discovery banner
+     ============================================================ */
+  .ollama-banner {
+    display:        grid;
+    grid-template-columns: auto 1fr auto;
+    align-items:    center;
+    gap:            1.2ch;
+    padding-block:  0.7rem;
+    padding-inline: 1rem;
+    background:     var(--color-canvas-raise);
+    border:         1px solid var(--color-rule);
+    box-shadow:     var(--shadow-etched);
+  }
+  .ollama-banner__title {
+    margin: 0;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink);
+  }
+  .ollama-banner__detail {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--color-ink-mute);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ollama-banner form { margin: 0; }
+
+  /* The MCP / settings metadata dl lives in atelier.css as
+     .atelier-dl (with the default tinted-term preset). */
+}

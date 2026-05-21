@@ -1,31 +1,65 @@
 <article class="assignment assignment--<%= assignment.state %>"
          id="<%= dom_id(assignment) %>"
          data-assignment-id="<%= assignment.id %>">
-  <header>
-    <strong><%= assignment.agent_profile.display_name %></strong>
-    <span class="badge"><%= assignment.state.humanize %></span>
+  <header class="assignment__head">
+    <% if local_assigns[:index] %>
+      <span class="index-mark"><%= sprintf("%02d", index + 1) %></span>
+    <% end %>
+    <span class="routing-id assignment__id <%= "routing-id--live" if assignment.running? %>">
+      A-<%= sprintf("%04d", assignment.id) %>
+    </span>
+    <span class="specimen-tag">
+      <span class="specimen-tag__label">agent</span>
+      <span class="specimen-tag__value"><%= assignment.agent_profile.display_name %></span>
+    </span>
+    <span class="badge badge--<%= assignment.state %>"><%= assignment.state.humanize %></span>
+    <% if assignment.review_required? %>
+      <span class="badge badge--reviewing">Review</span>
+    <% end %>
+    <time class="assignment__time"
+          datetime="<%= assignment.updated_at.iso8601 %>"
+          title="<%= assignment.updated_at.iso8601 %>">
+      <%= time_ago_in_words(assignment.updated_at) %> ago
+    </time>
   </header>
+
   <p class="assignment__task"><%= assignment.task %></p>
 
   <% if assignment.blocked? -%>
-    <%= form_with url: swarm_mission_assignment_path(assignment.swarm_mission, assignment),
-                  method: :patch do |f| %>
-      <p class="assignment__blocker">Blocker: <%= assignment.block_reason %></p>
-      <%= f.text_area :operator_input, placeholder: "Provide the info the worker needs…" %>
-      <%= f.submit "Unblock" %>
-    <% end %>
+    <div class="assignment__blocker">
+      <span class="assignment__blocker-label">
+        <span class="signal-lamp signal-lamp--burgundy" aria-hidden="true">
+          <span class="signal-lamp__dot"></span>
+        </span>
+        Blocker
+      </span>
+      <p class="assignment__blocker-reason"><%= assignment.block_reason %></p>
+      <%= form_with url: swarm_mission_assignment_path(assignment.swarm_mission, assignment),
+                    method: :patch,
+                    class: "assignment__unblock-form" do |f| %>
+        <%= f.text_area :operator_input, placeholder: "Provide the info the worker needs…" %>
+        <%= f.submit "Unblock", class: "btn btn--primary btn--sm" %>
+      <% end %>
+    </div>
   <% end -%>
 
-  <details>
-    <summary>Checkpoints (<%= assignment.checkpoints.size %>)</summary>
-    <ol>
-      <% assignment.checkpoints.order(:created_at).each do |cp| -%>
-        <li><strong><%= cp.state_label %></strong> — <%= cp.result %></li>
-      <% end -%>
-    </ol>
+  <details class="assignment__details">
+    <summary>Checkpoints (<span class="nums"><%= assignment.checkpoints.size %></span>)</summary>
+    <% if assignment.checkpoints.any? %>
+      <ol class="assignment__checkpoints">
+        <% assignment.checkpoints.order(:created_at).each do |cp| -%>
+          <li class="assignment__checkpoint">
+            <span class="assignment__checkpoint-state"><%= cp.state_label %></span>
+            <p class="assignment__checkpoint-result"><%= cp.result %></p>
+          </li>
+        <% end -%>
+      </ol>
+    <% else %>
+      <p class="swarm-events__empty">No checkpoints yet.</p>
+    <% end %>
   </details>
 
-  <details>
+  <details class="assignment__details">
     <summary>Live output</summary>
     <pre class="worker-output" data-assignment-id="<%= assignment.id %>"></pre>
   </details>

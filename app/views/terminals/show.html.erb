@@ -1,20 +1,53 @@
 <% content_for :title, "Terminal #{@terminal_session.id}" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <div>
-      <h1>Terminal <%= @terminal_session.id %></h1>
-      <p class="txt-subtle txt-x-small">
-        <%= @terminal_session.status %> · cwd <%= @terminal_session.cwd %>
+<section class="workbench">
+  <header class="atelier-head atelier-head--rule">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <span>Workbench / Terminals</span>
+        <span>·</span>
+        <span>T-<%= sprintf("%04d", @terminal_session.id) %></span>
       </p>
+      <h1 class="atelier-head__title">Terminal <%= @terminal_session.id %></h1>
     </div>
-    <div class="flex gap-half">
-      <%= link_to "Back to terminals", terminals_path, class: "btn btn-secondary" %>
-      <%= button_to "Close", terminal_path(@terminal_session), method: :delete, class: "btn btn-danger", data: { turbo_confirm: "Close this terminal?" } %>
+    <div class="atelier-head__actions">
+      <%= link_to "← All terminals", terminals_path, class: "btn btn--ghost btn--mono btn--sm" %>
+      <%= button_to "Kill session", terminal_path(@terminal_session),
+            method: :delete,
+            class: "btn btn--destructive btn--mono btn--sm",
+            data: { turbo_confirm: "Close this terminal?" } %>
     </div>
   </header>
 
-  <div data-controller="terminal"
-       data-terminal-session-id-value="<%= @terminal_session.id %>"
-       class="terminal-host"></div>
+  <div class="instrument-bar" aria-label="Terminal status">
+    <span class="instrument-bar__id">T-<%= sprintf("%04d", @terminal_session.id) %></span>
+    <span class="instrument-bar__session"><%= @terminal_session.tmux_session_name %></span>
+    <span class="instrument-bar__session"><%= @terminal_session.cwd %></span>
+    <span class="instrument-bar__meta">
+      <%= @terminal_session.cols %>×<%= @terminal_session.rows %>
+    </span>
+    <% if @terminal_session.status == "live" %>
+      <span class="signal-lamp instrument-bar__lamp">
+        <span class="signal-lamp__dot"></span>
+        <span>Live</span>
+      </span>
+    <% else %>
+      <span class="signal-lamp signal-lamp--off instrument-bar__lamp">
+        <span class="signal-lamp__dot"></span>
+        <span><%= @terminal_session.status %></span>
+      </span>
+    <% end %>
+  </div>
+
+  <div class="bezel">
+    <span class="bezel__corner bezel__corner--tl" aria-hidden="true"></span>
+    <span class="bezel__corner bezel__corner--tr" aria-hidden="true"></span>
+    <span class="bezel__corner bezel__corner--bl" aria-hidden="true"></span>
+    <span class="bezel__corner bezel__corner--br" aria-hidden="true"></span>
+    <div class="bezel__device">
+      <div data-controller="terminal"
+           data-terminal-session-id-value="<%= @terminal_session.id %>"
+           class="terminal-host"></div>
+    </div>
+  </div>
 </section>

@@ -1,25 +1,158 @@
 <% content_for :title, @scheduled_job.name %>
 
-<section class="pad max-width">
-  <%= turbo_stream_from @scheduled_job %>
-  <h1><%= @scheduled_job.name %></h1>
-  <p class="txt-subtle"><code><%= @scheduled_job.cron %></code> — next: <%= @scheduled_job.next_run_at&.iso8601 %></p>
+<%= turbo_stream_from @scheduled_job %>
 
-  <%= link_to "Edit", edit_scheduled_job_path(@scheduled_job), class: "btn" %>
-  <% if @scheduled_job.paused? %>
-    <%= button_to "Resume", scheduled_job_pause_path(@scheduled_job), method: :delete, class: "btn" %>
-  <% else %>
-    <%= button_to "Pause", scheduled_job_pause_path(@scheduled_job), method: :post, class: "btn" %>
-  <% end %>
-  <%= button_to "Run now", scheduled_job_runs_path(@scheduled_job), method: :post, class: "btn" %>
-  <%= button_to "Delete", @scheduled_job, method: :delete, class: "btn btn-danger", data: { turbo_confirm: "Sure?" } %>
+<%
+  finished      = @scheduled_job.runs.finished
+  total_runs    = @scheduled_job.runs.size
+  succeeded     = finished.where(status: :succeeded).size
+  failed        = finished.where(status: :failed).size
+  durations     = finished.where.not(started_at: nil, finished_at: nil)
+  avg_duration  = durations.any? ? (durations.sum { |r| (r.finished_at - r.started_at) } / durations.size).round(1) : nil
+  total_cost    = finished.where.not(cost_usd: nil).sum(:cost_usd).to_f.round(4)
+  is_running    = @scheduled_job.runs.running.any?
+  is_paused     = @scheduled_job.paused?
+%>
 
-  <h2>Recent runs</h2>
-  <%= turbo_frame_tag dom_id(@scheduled_job, :runs) do %>
-    <ul class="card-list">
-      <% @recent_runs.each do |run| %>
-        <%= render "scheduled_jobs/runs/run", run: run %>
+<section class="console">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <%= link_to "Jobs", scheduled_jobs_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>J-<%= sprintf("%04d", @scheduled_job.id) %></span>
+      </p>
+      <h1 class="atelier-head__title">
+        <% if is_running %>
+          <span class="signal-lamp">
+            <span class="signal-lamp__dot"></span>
+          </span>
+        <% elsif is_paused %>
+          <span class="signal-lamp signal-lamp--burgundy">
+            <span class="signal-lamp__dot"></span>
+          </span>
+        <% end %>
+        <span><%= @scheduled_job.name %></span>
+      </h1>
+      <p class="atelier-head__caption">
+        <%= @scheduled_job.provider %> · <span class="font-mono"><%= @scheduled_job.model %></span>
+      </p>
+    </div>
+    <div class="atelier-head__actions">
+      <%= link_to "Edit", edit_scheduled_job_path(@scheduled_job), class: "btn btn--ghost btn--mono" %>
+      <% if is_paused %>
+        <%= button_to "Resume", scheduled_job_pause_path(@scheduled_job), method: :delete, class: "btn btn--mono" %>
+      <% else %>
+        <%= button_to "Pause", scheduled_job_pause_path(@scheduled_job), method: :post, class: "btn btn--mono" %>
       <% end %>
-    </ul>
-  <% end %>
+      <%= button_to "Run now", scheduled_job_runs_path(@scheduled_job), method: :post, class: "btn btn--primary btn--mono" %>
+      <%= button_to "Delete", @scheduled_job, method: :delete, class: "btn btn--destructive btn--mono",
+                    data: { turbo_confirm: "Delete this job?" } %>
+    </div>
+  </header>
+
+  <section class="console-section">
+    <header class="console-section__head">
+      <h2 class="console-section__title">
+        <span class="console-section__eyebrow">02</span>
+        Calibration
+      </h2>
+      <span class="console-section__meta"><%= pluralize(total_runs, "run") %> recorded</span>
+    </header>
+
+    <dl class="instrument-strip">
+      <div class="instrument-strip__cell">
+        <dt>Runs</dt>
+        <dd><%= total_runs %></dd>
+      </div>
+      <div class="instrument-strip__cell">
+        <dt>Succeeded</dt>
+        <dd><%= succeeded %></dd>
+      </div>
+      <div class="instrument-strip__cell">
+        <dt>Failed</dt>
+        <% if failed.positive? %>
+          <dd style="color: var(--color-negative);"><%= failed %></dd>
+        <% else %>
+          <dd><%= failed %></dd>
+        <% end %>
+      </div>
+      <div class="instrument-strip__cell">
+        <dt>Avg duration</dt>
+        <dd>
+          <%= avg_duration || "—" %>
+          <% if avg_duration %><span class="instrument-strip__suffix">s</span><% end %>
+        </dd>
+      </div>
+      <div class="instrument-strip__cell instrument-strip__cell--brass">
+        <dt>Total cost</dt>
+        <dd>
+          <span class="instrument-strip__suffix">$</span><%= sprintf("%.4f", total_cost) %>
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="console-section">
+    <header class="console-section__head">
+      <h2 class="console-section__title">
+        <span class="console-section__eyebrow">03</span>
+        Cron
+      </h2>
+      <span class="console-section__meta">
+        <% if @scheduled_job.next_run_at && !is_paused %>
+          Next fire <%= @scheduled_job.next_run_at.strftime("%Y-%m-%d %H:%M UTC") %>
+        <% elsif is_paused %>
+          Paused
+        <% else %>
+          Idle
+        <% end %>
+      </span>
+    </header>
+
+    <div class="atelier-panel">
+      <header class="atelier-panel__head">
+        <h3 class="atelier-panel__title">Expression</h3>
+        <span class="atelier-panel__meta"><%= @scheduled_job.provider %> / <%= @scheduled_job.model %></span>
+      </header>
+      <div class="atelier-panel__body">
+        <div class="cron-plate">
+          <p class="cron-plate__expr"><%= @scheduled_job.cron %></p>
+          <span class="cron-plate__next">Next fire</span>
+          <span class="cron-plate__next-value<%= " cron-plate__next-value--signal" if !is_paused && @scheduled_job.next_run_at %>">
+            <% if is_paused %>
+              paused
+            <% elsif @scheduled_job.next_run_at %>
+              <%= @scheduled_job.next_run_at.strftime("%Y-%m-%d %H:%M:%S UTC") %>
+              · <%= time_ago_in_words(@scheduled_job.next_run_at) %>
+            <% else %>
+              —
+            <% end %>
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="console-section">
+    <header class="console-section__head">
+      <h2 class="console-section__title">
+        <span class="console-section__eyebrow">04</span>
+        Recent runs
+      </h2>
+      <%= link_to "View all →", scheduled_job_runs_path(@scheduled_job), class: "dashboard__section-link" %>
+    </header>
+
+    <%= turbo_frame_tag dom_id(@scheduled_job, :runs) do %>
+      <% if @recent_runs.any? %>
+        <ol class="atelier-manifest atelier-manifest--runs">
+          <% @recent_runs.each_with_index do |run, idx| %>
+            <%= render "scheduled_jobs/runs/run", run: run, index: idx + 1 %>
+          <% end %>
+        </ol>
+      <% else %>
+        <p class="console-section__empty">No runs yet — trigger one with <span class="font-mono">Run now</span>.</p>
+      <% end %>
+    <% end %>
+  </section>
 </section>

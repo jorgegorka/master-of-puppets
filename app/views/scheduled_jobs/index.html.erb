@@ -1,14 +1,36 @@
 <% content_for :title, "Jobs" %>
 
-<section class="pad max-width">
-  <h1>Jobs</h1>
-  <%= link_to "New job", new_scheduled_job_path, class: "btn" %>
+<section class="console">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <span>01</span>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>Scheduled Jobs</span>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span><%= @scheduled_jobs.size.to_s.rjust(2, "0") %> registered</span>
+      </p>
+      <h1 class="atelier-head__title">Jobs</h1>
+      <p class="atelier-head__caption">
+        Cron-scheduled prompts. Each fires on its cadence, records a run, and feeds the activity ledger.
+      </p>
+    </div>
+    <div class="atelier-head__actions">
+      <%= link_to "+ New job", new_scheduled_job_path, class: "btn btn--primary btn--mono" %>
+    </div>
+  </header>
 
   <%= turbo_frame_tag "scheduled-jobs-list" do %>
-    <ul class="card-list">
-      <% @scheduled_jobs.each do |job| %>
-        <%= render "scheduled_job_row", job: job %>
-      <% end %>
-    </ul>
+    <% if @scheduled_jobs.any? %>
+      <ol class="atelier-manifest atelier-manifest--jobs">
+        <% @scheduled_jobs.each_with_index do |job, idx| %>
+          <%= render "scheduled_job_row", job: job, index: idx + 1 %>
+        <% end %>
+      </ol>
+    <% else %>
+      <p class="console-section__empty">
+        No jobs scheduled. Press <kbd>N</kbd> or use <span class="font-mono">+ New job</span> to register one.
+      </p>
+    <% end %>
   <% end %>
 </section>

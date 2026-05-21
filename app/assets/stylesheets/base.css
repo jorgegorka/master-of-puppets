@@ -269,14 +269,14 @@
      by default. Cancel-shaped controls should be marked .btn--ghost. */
   :where(input[type="submit"]) {
     background:   var(--color-signal);
-    color:        oklch(15% 0.01 60);
+    color:        var(--color-signal-ink);
     border-color: var(--color-signal);
     font-weight:  600;
   }
   :where(input[type="submit"]):hover {
     background:   var(--color-signal-deep);
     border-color: var(--color-signal-deep);
-    color:        oklch(98% 0.005 60);
+    color:        var(--color-canvas);
   }
 
   :focus-visible {

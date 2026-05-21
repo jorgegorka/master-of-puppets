@@ -1,10 +1,35 @@
 <% content_for :title, "Runs – #{@scheduled_job.name}" %>
 
-<section class="pad max-width">
-  <h1>Runs for <%= @scheduled_job.name %></h1>
-  <ul class="card-list">
-    <% @runs.each do |run| %>
-      <%= render "run", run: run %>
-    <% end %>
-  </ul>
+<section class="console">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <%= link_to "Jobs", scheduled_jobs_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <%= link_to "J-#{sprintf("%04d", @scheduled_job.id)}",
+                    scheduled_job_path(@scheduled_job),
+                    class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>Runs</span>
+      </p>
+      <h1 class="atelier-head__title">Run manifest</h1>
+      <p class="atelier-head__caption">
+        Most recent <%= @runs.size %> runs for <span class="font-mono"><%= @scheduled_job.name %></span>.
+      </p>
+    </div>
+    <div class="atelier-head__actions">
+      <%= button_to "Run now", scheduled_job_runs_path(@scheduled_job), method: :post,
+                    class: "btn btn--primary btn--mono" %>
+    </div>
+  </header>
+
+  <% if @runs.any? %>
+    <ol class="atelier-manifest atelier-manifest--runs">
+      <% @runs.each_with_index do |run, idx| %>
+        <%= render "run", run: run, index: idx + 1 %>
+      <% end %>
+    </ol>
+  <% else %>
+    <p class="console-section__empty">No runs recorded yet.</p>
+  <% end %>
 </section>

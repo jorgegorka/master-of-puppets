@@ -1,8 +1,17 @@
-<h2>Event log</h2>
-<ol class="swarm-events">
-  <% events.each do |e| -%>
-    <li><time><%= e.occurred_at.strftime("%H:%M:%S") %></time>
-        <strong><%= e.kind %></strong>
-        <%= e.message %></li>
-  <% end -%>
-</ol>
+<% if events.any? %>
+  <ol class="swarm-events">
+    <% events.each do |e| -%>
+      <li class="swarm-events__row">
+        <time class="swarm-events__time"
+              datetime="<%= e.occurred_at.iso8601 %>"
+              title="<%= e.occurred_at.iso8601 %>">
+          <%= e.occurred_at.strftime("%H:%M:%S") %>
+        </time>
+        <span class="swarm-events__kind"><%= e.kind %></span>
+        <p class="swarm-events__message"><%= e.message %></p>
+      </li>
+    <% end -%>
+  </ol>
+<% else %>
+  <p class="swarm-events__empty">No telemetry yet.</p>
+<% end %>

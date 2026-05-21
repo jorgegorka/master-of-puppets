@@ -1,17 +1,38 @@
 <% content_for :title, @rel %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1><%= @rel %></h1>
-    <%= link_to "← Files", files_path %>
+<section class="workbench">
+  <header class="atelier-head atelier-head--rule">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <span>Workbench / Files</span>
+        <span>·</span>
+        <span><%= number_to_human_size(@body.to_s.bytesize) %></span>
+      </p>
+      <h1 class="atelier-head__title"><%= File.basename(@rel) %></h1>
+      <p class="atelier-head__caption">
+        <span class="browser__breadcrumb">
+          <span>workspace</span>
+          <span class="browser__breadcrumb-sep">/</span>
+          <span class="browser__breadcrumb-current"><%= @rel %></span>
+        </span>
+      </p>
+    </div>
+    <div class="atelier-head__actions">
+      <%= link_to "← Workspace", files_path, class: "btn btn--ghost btn--mono btn--sm" %>
+    </div>
   </header>
 
-  <%= form_with url: files_node_path(@rel), method: :patch, local: true do |f| %>
-    <%= f.label :content, "Body", class: "txt-small" %>
-    <%= f.text_area :content, value: @body, rows: 30, cols: 80, "aria-label": "Body" %>
-    <div class="flex gap pad-block-half">
-      <%= f.submit "Save" %>
-      <%= button_to "Delete", files_node_path(@rel), method: :delete, data: { turbo_confirm: "Delete #{@rel}?" } %>
+  <%= form_with url: files_node_path(@rel), method: :patch, local: true, class: "note-editor" do |f| %>
+    <div class="note-editor__field">
+      <%= f.label :content, "Body", class: "note-editor__label" %>
+      <%= f.text_area :content, value: @body, rows: 30, "aria-label": "Body", class: "note-editor__textarea" %>
+    </div>
+    <div class="note-editor__controls">
+      <%= f.submit "Save", class: "btn btn--primary btn--mono" %>
+      <%= button_to "Delete", files_node_path(@rel),
+            method: :delete,
+            class: "btn btn--destructive btn--mono",
+            data: { turbo_confirm: "Delete #{@rel}?" } %>
     </div>
   <% end %>
 </section>

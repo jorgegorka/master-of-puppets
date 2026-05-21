@@ -1,0 +1,823 @@
+@layer modules {
+  /* ============================================================
+     Workspace — terminals, memory, files, skills.
+     ------------------------------------------------------------
+     The "back rooms" of the atelier: workbench surfaces where the
+     operator inspects raw material (tmux sessions, markdown notes,
+     workspace artifacts, installed skills). Quieter than dashboard
+     but the same material grammar: steel hairlines, mono labels,
+     index marks, routing IDs, one cyan signal per surface.
+     ============================================================ */
+
+  /* ============================================================
+     Shell — page chrome shared by all four surfaces.
+     ============================================================ */
+  .workbench {
+    display:         flex;
+    flex-direction:  column;
+    gap:             0;
+    max-inline-size: var(--main-width-wide);
+    margin-inline:   auto;
+    padding-inline:  var(--gutter-app);
+    padding-block:   var(--block-space-double);
+  }
+
+  /* The page header lives in atelier.css as .atelier-head. The
+     workbench surfaces use the --rule variant (hairline before the
+     eyebrow) and need extra bottom margin since the .workbench
+     wrapper has gap: 0. */
+  .workbench .atelier-head { --head-margin-end: var(--block-space-double); }
+
+  .workbench__flash {
+    margin-block-end: var(--block-space);
+    padding-block:    0.55rem;
+    padding-inline:   0.9rem;
+    border:           1px solid var(--color-rule);
+    border-inline-start-width: 3px;
+    border-inline-start-color: var(--color-steel);
+    background:       var(--color-canvas-raise);
+    color:            var(--color-ink);
+    font-family:      var(--font-mono);
+    font-size:        var(--text-xs);
+  }
+  .workbench__flash--alert {
+    border-inline-start-color: var(--color-negative);
+    color: var(--color-ink);
+  }
+  .workbench__flash--notice {
+    border-inline-start-color: var(--color-signal);
+  }
+
+  /* The workspace surfaces (terminals, memory, files, skills)
+     render lists of named things via .atelier-manifest with the
+     --soft preset — defined in atelier.css. */
+
+  /* ============================================================
+     Empty state — quiet mono caps line, no illustration.
+     ============================================================ */
+  .workbench__empty {
+    margin: 0;
+    padding-block:  var(--block-space-double);
+    padding-inline: 0;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+    text-align:     start;
+    border-block-end: 1px dashed color-mix(in oklch, var(--color-steel-soft) 50%, transparent);
+  }
+  .workbench__empty kbd { margin-inline: 0.15ch; }
+
+  /* ============================================================
+     Bezel — etched panel wrapping a black device (the xterm host
+     or any inline preview). The panel reads like a milled plate
+     bolted around a screen.
+     ============================================================ */
+  .bezel {
+    position:    relative;
+    background:  var(--color-canvas-sunken);
+    border:      1px solid var(--color-steel-soft);
+    box-shadow:  var(--shadow-etched);
+    padding:     0.55rem;
+  }
+  .bezel__device {
+    /* The terminal-host (or any black surface) sits inside the
+       bezel. We let .terminal-host keep its own block-size and
+       background; the bezel only contributes the plate around it. */
+    position: relative;
+  }
+  .bezel__device .terminal-host {
+    margin-block-start: 0;
+    border-color: var(--color-rule);
+  }
+  .bezel__corner {
+    /* Brass corner studs — pure ornament, but consistent with the
+       split-edge seam rivets. */
+    position: absolute;
+    inline-size: 5px;
+    block-size:  5px;
+    background:  var(--color-brass);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px color-mix(in oklch, var(--color-brass-deep) 60%, transparent);
+    pointer-events: none;
+  }
+  .bezel__corner--tl { inset-block-start: 4px; inset-inline-start: 4px; }
+  .bezel__corner--tr { inset-block-start: 4px; inset-inline-end:  4px; }
+  .bezel__corner--bl { inset-block-end:   4px; inset-inline-start: 4px; }
+  .bezel__corner--br { inset-block-end:   4px; inset-inline-end:  4px; }
+
+  /* ============================================================
+     Instrument bar — title strip above the xterm host.
+     Brass routing-id, mono session name, signal-lamp, kill btn.
+     ============================================================ */
+  .instrument-bar {
+    display:        grid;
+    grid-template-columns: auto auto 1fr auto auto;
+    align-items:    center;
+    gap:            1.4ch;
+    padding-block:  0.55rem;
+    padding-inline: 0.8rem;
+    border:         1px solid var(--color-steel-soft);
+    border-block-end: 0;
+    background:     var(--color-canvas-raise);
+    box-shadow:     var(--shadow-etched);
+  }
+  .instrument-bar + .bezel {
+    margin-block-start: 0;
+    border-block-start: 0;
+  }
+  .instrument-bar__id {
+    /* Brass-stamped identifier — physical, not signal. */
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    color:          var(--color-brass);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    border-block-end: 1px solid color-mix(in oklch, var(--color-brass) 50%, transparent);
+    padding-inline: 0.2ch;
+    padding-block-end: 0.1em;
+  }
+  .instrument-bar__session {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    color:          var(--color-ink-soft);
+  }
+  .instrument-bar__meta {
+    justify-self:   end;
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+  .instrument-bar__lamp {
+    justify-self: end;
+  }
+
+  /* Disconnected / non-live variant of the signal-lamp used in the
+     instrument bar. Burgundy dot, no breathing animation. */
+  .signal-lamp--off .signal-lamp__dot {
+    background: var(--color-ink-mute);
+    box-shadow: none;
+    animation: none;
+  }
+
+  /* ============================================================
+     Browser — the split file-tree / content layout used by Memory
+     and Files. Tree on the inline-start, content on the inline-end.
+     The two are separated by a steel hairline; the content panel
+     reads as an atelier-panel (etched, no radius).
+     ============================================================ */
+  .browser {
+    display:               grid;
+    grid-template-columns: minmax(16rem, 22rem) 1fr;
+    gap:                   0;
+    border:                1px solid var(--color-steel-soft);
+    background:            var(--color-canvas);
+    box-shadow:            var(--shadow-etched);
+    min-block-size:        24rem;
+  }
+  .browser__tree {
+    background:        var(--color-canvas-sunken);
+    border-inline-end: 1px solid var(--color-steel-soft);
+    display:           flex;
+    flex-direction:    column;
+    min-block-size:    0;
+  }
+  .browser__tree-head {
+    display:           grid;
+    grid-template-columns: auto 1fr;
+    align-items:       center;
+    gap:               0.8ch;
+    padding-block:     0.55rem;
+    padding-inline:    0.8rem;
+    border-block-end:  1px solid var(--color-steel-soft);
+    font-family:       var(--font-mono);
+    font-size:         var(--text-micro);
+    text-transform:    uppercase;
+    letter-spacing:    var(--tracking-caps);
+    color:             var(--color-ink-mute);
+  }
+  .browser__tree-form {
+    padding-block:  0.55rem;
+    padding-inline: 0.6rem;
+    border-block-end: 1px solid var(--color-steel-soft);
+    display:        grid;
+    grid-template-columns: 1fr auto;
+    gap:            0.5ch;
+  }
+  .browser__tree-form input[type="search"],
+  .browser__tree-form input[type="text"] {
+    inline-size:    100%;
+    padding-block:  0.4rem;
+    padding-inline: 0.6rem;
+    background:     var(--color-canvas);
+    border:         1px solid var(--color-rule);
+    color:          var(--color-ink);
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    border-radius:  var(--radius-sm);
+  }
+  .browser__tree-form input:focus {
+    outline: var(--focus-ring-size) solid var(--color-signal);
+    outline-offset: 1px;
+    border-color: var(--color-signal);
+    background: var(--color-canvas);
+  }
+  .browser__tree-form button {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    padding-inline: 0.7rem;
+    background: transparent;
+    border: 1px solid var(--color-rule);
+    color: var(--color-ink-soft);
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+  }
+  .browser__tree-form button:hover {
+    color: var(--color-signal);
+    border-color: color-mix(in oklch, var(--color-signal) 50%, var(--color-rule));
+  }
+
+  .browser__tree-body {
+    flex: 1 1 auto;
+    overflow: auto;
+    padding-block: 0.4rem;
+    padding-inline: 0.4rem;
+  }
+
+  .browser__content {
+    display:        flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size:  0;
+  }
+  .browser__content-head {
+    display:           grid;
+    grid-template-columns: 1fr auto;
+    align-items:       baseline;
+    gap:               1ch;
+    padding-block:     0.55rem;
+    padding-inline:    0.9rem;
+    border-block-end:  1px solid var(--color-steel-soft);
+    background:        color-mix(in oklch, var(--color-canvas-raise) 60%, transparent);
+  }
+  .browser__breadcrumb {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-soft);
+    overflow:       hidden;
+    text-overflow:  ellipsis;
+    white-space:    nowrap;
+    min-inline-size: 0;
+    display:        inline-flex;
+    align-items:    baseline;
+    gap:            0.5ch;
+  }
+  .browser__breadcrumb-sep {
+    color: var(--color-steel);
+  }
+  .browser__breadcrumb-current {
+    color: var(--color-ink);
+  }
+  .browser__breadcrumb--brass .browser__breadcrumb-current {
+    color: var(--color-brass);
+  }
+  .browser__breadcrumb-meta {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color: var(--color-ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .browser__body {
+    padding-block:  0.9rem;
+    padding-inline: 0.9rem;
+    overflow:       auto;
+  }
+
+  @media (max-width: 60rem) {
+    .browser {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto;
+    }
+    .browser__tree {
+      border-inline-end: 0;
+      border-block-end:  1px solid var(--color-steel-soft);
+      max-block-size:    18rem;
+    }
+  }
+
+  /* ============================================================
+     Tree — the file-tree primitive used inside .browser__tree-body.
+     Recursive ul: each entry is a row with a routing-mark, name,
+     and (for files) a tabular size in mono.
+     ============================================================ */
+  .tree {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: var(--text-xs);
+  }
+  .tree--nested {
+    border-inline-start: 1px dashed color-mix(in oklch, var(--color-steel-soft) 50%, transparent);
+    margin-inline-start: 0.9ch;
+    padding-inline-start: 0.9ch;
+  }
+  .tree__entry {
+    display:        grid;
+    grid-template-columns: auto 1fr auto;
+    align-items:    baseline;
+    gap:            0.7ch;
+    padding-block:  0.18rem;
+    padding-inline: 0.3rem;
+    border-block-end: 1px dotted transparent;
+  }
+  .tree__entry:hover {
+    background: color-mix(in oklch, var(--color-canvas-raise) 60%, transparent);
+  }
+  .tree__entry--directory {
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    font-weight: 500;
+  }
+  .tree__entry--directory .tree__mark { color: var(--color-steel); }
+  .tree__entry--file {
+    color: var(--color-ink-soft);
+  }
+  .tree__entry--current {
+    background: var(--color-canvas-raise);
+    border-inline-start: 2px solid var(--color-signal);
+    margin-inline-start: -2px;
+  }
+  .tree__entry--current .tree__name {
+    color: var(--color-signal);
+  }
+  .tree__mark {
+    font-family: var(--font-mono);
+    font-size:   var(--text-micro);
+    color:       var(--color-ink-mute);
+    inline-size: 1.6ch;
+    text-align:  center;
+    flex-shrink: 0;
+  }
+  .tree__name {
+    color:           inherit;
+    text-decoration: none;
+    overflow:        hidden;
+    text-overflow:   ellipsis;
+    white-space:     nowrap;
+    min-inline-size: 0;
+    font-family:     var(--font-mono);
+    font-size:       var(--text-xs);
+  }
+  a.tree__name:hover { color: var(--color-signal); text-decoration: none; }
+  .tree__size {
+    color:          var(--color-ink-mute);
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    font-variant-numeric: tabular-nums;
+    white-space:    nowrap;
+  }
+  .tree__directory-suffix {
+    color: var(--color-steel);
+    font-family: var(--font-mono);
+  }
+
+  /* ============================================================
+     Note editor — Markdown body editing surface inside Memory and
+     Files. Mono textarea on canvas-sunken, etched border, generous
+     padding. Below it: rendered preview as an atelier-panel.
+     ============================================================ */
+  .note-editor {
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--block-space);
+  }
+  .note-editor__field {
+    display:        flex;
+    flex-direction: column;
+    gap:            0.4rem;
+  }
+  .note-editor__label {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+  }
+  .note-editor__textarea {
+    inline-size:     100%;
+    min-block-size:  24rem;
+    padding-block:   0.8rem;
+    padding-inline:  0.9rem;
+    background:      var(--color-canvas-sunken);
+    border:          1px solid var(--color-steel-soft);
+    color:           var(--color-ink);
+    font-family:     var(--font-mono);
+    font-size:       var(--text-sm);
+    line-height:     var(--leading-snug);
+    resize:          vertical;
+    box-shadow:      var(--shadow-etched);
+    border-radius:   var(--radius-sm);
+  }
+  .note-editor__textarea:focus {
+    outline: var(--focus-ring-size) solid var(--color-signal);
+    outline-offset: 1px;
+    border-color: var(--color-signal);
+  }
+  .note-editor__controls {
+    display:     flex;
+    align-items: center;
+    gap:         0.6ch;
+    flex-wrap:   wrap;
+  }
+  .note-editor__controls > form { margin: 0; }
+
+  .note-preview {
+    /* Compose with .atelier-panel in markup. The body itself is
+       slightly tighter for prose. */
+  }
+  .note-preview__body {
+    color:        var(--color-ink);
+    font-size:    var(--text-sm);
+    line-height:  var(--leading-relaxed);
+    padding-block:  0.9rem;
+    padding-inline: 1rem;
+  }
+  .note-preview__body p { margin-block: 0 var(--block-space-half); max-inline-size: 70ch; }
+  .note-preview__body p:last-child { margin-block-end: 0; }
+
+  /* ============================================================
+     Code preview — raw mono content (skill body, file content),
+     dark canvas-deepest panel, tabular line gutter.
+     ============================================================ */
+  .code-sheet {
+    background:    var(--color-canvas-deepest);
+    border:        1px solid var(--color-steel-soft);
+    box-shadow:    var(--shadow-etched);
+    overflow:      hidden;
+  }
+  .code-sheet__pre {
+    margin:        0;
+    padding-block: 0.9rem;
+    padding-inline: 1rem;
+    color:         var(--color-ink);
+    font-family:   var(--font-mono);
+    font-size:     var(--text-xs);
+    line-height:   var(--leading-snug);
+    white-space:   pre;
+    overflow:      auto;
+    max-block-size: 40rem;
+  }
+
+  /* ============================================================
+     Skill specimen — list of skills as routing rows. Each row:
+     index-mark, routing-id (S-####), name, category mono tag,
+     security badge, action.
+     ============================================================ */
+  .skill-board {
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--block-space-double);
+  }
+
+  .skill-category {
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--block-space-half);
+  }
+  .skill-category__head {
+    display:           grid;
+    grid-template-columns: 1fr auto;
+    align-items:       baseline;
+    gap:               1ch;
+    padding-block-end: var(--block-space-half);
+    border-block-end:  1px solid var(--color-steel-soft);
+  }
+  .skill-category__title {
+    margin:        0;
+    font-size:     var(--text-md);
+    font-weight:   500;
+    color:         var(--color-ink);
+    letter-spacing: -0.01em;
+    display:       inline-flex;
+    align-items:   baseline;
+    gap:           1ch;
+  }
+  .skill-category__eyebrow {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+  .skill-category__count {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .skill-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .skill-row {
+    display:        grid;
+    grid-template-columns: auto auto 1fr auto auto;
+    align-items:    center;
+    gap:            1.3ch;
+    padding-block:  0.55rem;
+    padding-inline: 0.2rem;
+    border-block-end: 1px solid color-mix(in oklch, var(--color-steel-soft) 40%, transparent);
+    font-size:      var(--text-sm);
+  }
+  .skill-row:last-child { border-block-end: 0; }
+  .skill-row:hover {
+    background: color-mix(in oklch, var(--color-canvas-raise) 55%, transparent);
+  }
+  .skill-row__name {
+    color:          var(--color-ink);
+    text-decoration: none;
+    font-weight:    500;
+    overflow:       hidden;
+    text-overflow:  ellipsis;
+    white-space:    nowrap;
+    min-inline-size: 0;
+  }
+  .skill-row__name:hover {
+    color: var(--color-signal);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+  .skill-row__description {
+    color:        var(--color-ink-soft);
+    font-size:    var(--text-xs);
+    overflow:     hidden;
+    text-overflow: ellipsis;
+    white-space:  nowrap;
+    min-inline-size: 0;
+  }
+
+  /* ============================================================
+     Skill sheet — single skill detail page.
+     A four-band stack:
+       1. specimen head (routing-id, name, description, badges)
+       2. install/enable controls as labeled instrument cells
+       3. content preview (code-sheet)
+       4. admin reload
+     ============================================================ */
+  .skill-sheet {
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--block-space-double);
+  }
+  .skill-sheet__head {
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--block-space-half);
+    padding-block-end: var(--block-space);
+    border-block-end:  1px solid var(--color-steel-soft);
+  }
+  .skill-sheet__id-row {
+    display:     flex;
+    align-items: baseline;
+    gap:         1ch;
+    flex-wrap:   wrap;
+  }
+  .skill-sheet__name {
+    margin:         0;
+    font-size:      var(--text-2xl);
+    font-weight:    600;
+    letter-spacing: -0.018em;
+    color:          var(--color-ink);
+    line-height:    1;
+  }
+  .skill-sheet__tags {
+    display:        inline-flex;
+    align-items:    center;
+    gap:            0.5ch;
+    flex-wrap:      wrap;
+  }
+  .skill-sheet__description {
+    margin: 0;
+    max-inline-size: 70ch;
+    color: var(--color-ink-soft);
+    font-size: var(--text-sm);
+  }
+
+  .skill-controls {
+    display:               grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap:                   0;
+    border-block:          1px solid var(--color-steel-soft);
+    background: color-mix(in oklch, var(--color-canvas-sunken) 30%, transparent);
+  }
+  .skill-controls__cell {
+    display:        flex;
+    flex-direction: column;
+    gap:            0.55rem;
+    padding-block:  0.9rem;
+    padding-inline: 1.1rem;
+    border-inline-start: 1px solid color-mix(in oklch, var(--color-steel-soft) 50%, transparent);
+  }
+  .skill-controls__cell:first-child { border-inline-start: 0; }
+  .skill-controls__label {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+  }
+  .skill-controls__state {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-xs);
+    color:          var(--color-ink-soft);
+    display:        inline-flex;
+    align-items:    center;
+    gap:            0.6ch;
+  }
+  .skill-controls__state--armed { color: var(--color-signal); }
+  .skill-controls__state--armed::before {
+    content: "";
+    inline-size: 0.55em;
+    block-size:  0.55em;
+    background: var(--color-signal);
+    box-shadow: 0 0 6px var(--color-signal-glow);
+    border-radius: 50%;
+  }
+  .skill-controls__state--idle::before {
+    content: "";
+    inline-size: 0.55em;
+    block-size:  0.55em;
+    background: var(--color-ink-mute);
+    border-radius: 50%;
+    opacity: 0.6;
+  }
+  .skill-controls__action > form { margin: 0; }
+  .skill-controls__action .btn { inline-size: 100%; }
+
+  /* ============================================================
+     Mono inline tag — the small "tag/version/origin" chip used in
+     skill rows and elsewhere. A simpler variant of .specimen-tag
+     without the labeled half — just a bordered value.
+     ============================================================ */
+  .mono-tag {
+    display:        inline-flex;
+    align-items:    center;
+    padding-block:  0.18em;
+    padding-inline: 0.55em;
+    border:         1px solid var(--color-rule);
+    background:     var(--color-canvas-sunken);
+    color:          var(--color-ink-soft);
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    line-height:    1;
+    font-variant-numeric: tabular-nums;
+  }
+  .mono-tag--brass { color: var(--color-brass); border-color: color-mix(in oklch, var(--color-brass) 40%, var(--color-rule)); }
+  .mono-tag--signal { color: var(--color-signal); border-color: color-mix(in oklch, var(--color-signal) 50%, var(--color-rule)); }
+
+  /* ============================================================
+     Form layout — new terminal, skill search, etc. Vertical stack
+     of labeled fields, mono inputs on sunken canvas. Used by views
+     that don't fit the .browser layout.
+     ============================================================ */
+  .specimen-form {
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--block-space);
+    max-inline-size: 36rem;
+    padding-block:  var(--block-space);
+  }
+  .specimen-form__field {
+    display:        flex;
+    flex-direction: column;
+    gap:            0.4rem;
+  }
+  .specimen-form__label {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+  }
+  .specimen-form__input {
+    inline-size:    100%;
+    padding-block:  0.6rem;
+    padding-inline: 0.8rem;
+    background:     var(--color-canvas-sunken);
+    border:         1px solid var(--color-steel-soft);
+    color:          var(--color-ink);
+    font-family:    var(--font-mono);
+    font-size:      max(16px, var(--text-sm));
+    border-radius:  var(--radius-sm);
+  }
+  .specimen-form__input:focus {
+    outline: var(--focus-ring-size) solid var(--color-signal);
+    outline-offset: 1px;
+    border-color: var(--color-signal);
+    background: var(--color-canvas);
+  }
+  .specimen-form__hint {
+    margin: 0;
+    color: var(--color-ink-mute);
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+  }
+  .specimen-form__hint code {
+    text-transform: none;
+    background: var(--color-canvas-sunken);
+    border: 1px solid var(--color-rule);
+    padding-inline: 0.3ch;
+    color: var(--color-ink);
+  }
+  .specimen-form__controls {
+    display:     flex;
+    gap:         0.6ch;
+    align-items: center;
+    flex-wrap:   wrap;
+  }
+
+  /* ============================================================
+     Search ribbon — used by Memory search results and Skills
+     search header. Mono caps eyebrow + query, faint underline.
+     ============================================================ */
+  .search-ribbon {
+    display:           grid;
+    grid-template-columns: auto 1fr auto;
+    align-items:       baseline;
+    gap:               1ch;
+    padding-block:     0.55rem;
+    border-block:      1px solid var(--color-steel-soft);
+    font-family:       var(--font-mono);
+    font-size:         var(--text-xs);
+    margin-block-end:  var(--block-space);
+  }
+  .search-ribbon__label {
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color: var(--color-ink-mute);
+  }
+  .search-ribbon__query {
+    color: var(--color-signal);
+    font-weight: 500;
+  }
+  .search-ribbon__count {
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color: var(--color-ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ============================================================
+     Responsive
+     ============================================================ */
+  @media (max-width: 60rem) {
+    /* The workspace's atelier-manifest collapses to a 4-col grid
+       with meta cells re-flowing under the primary label. */
+    .workbench .atelier-manifest__row {
+      grid-template-columns: auto auto 1fr auto !important;
+      gap: 0.8ch;
+    }
+    .workbench .atelier-manifest__row > .atelier-manifest__cell {
+      grid-column: 1 / -1;
+      padding-inline-start: calc(2ch + 8ch + 1.4ch);
+      font-size: var(--text-micro);
+    }
+    .skill-row {
+      grid-template-columns: auto auto 1fr auto;
+    }
+    .skill-row__description {
+      grid-column: 1 / -1;
+      padding-inline-start: calc(2ch + 8ch + 1.4ch);
+    }
+    .instrument-bar {
+      grid-template-columns: auto auto 1fr auto;
+      gap: 0.8ch;
+    }
+    .instrument-bar__session {
+      grid-column: 1 / -1;
+      padding-inline-start: 0;
+    }
+  }
+}

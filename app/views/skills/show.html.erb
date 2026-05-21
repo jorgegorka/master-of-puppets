@@ -1,42 +1,100 @@
 <% content_for :title, @skill.name %>
 
-<section class="pad max-width center">
-  <header>
-    <h1><%= @skill.name %></h1>
-    <p>
-      Category: <%= @skill.category %>
-      <%= security_badge(@skill) %>
-    </p>
+<section class="workbench">
+  <header class="atelier-head atelier-head--rule">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <span>Workbench / Skills</span>
+        <span>·</span>
+        <span>S-<%= sprintf("%04d", @skill.id) %></span>
+      </p>
+    </div>
+    <div class="atelier-head__actions">
+      <%= link_to "← All skills", skills_path, class: "btn btn--ghost btn--mono btn--sm" %>
+    </div>
   </header>
 
-  <section>
-    <%= simple_format(@skill.body) %>
-  </section>
+  <div class="skill-sheet">
+    <header class="skill-sheet__head">
+      <div class="skill-sheet__id-row">
+        <span class="routing-id"><%= "S-" + sprintf("%04d", @skill.id) %></span>
+        <span class="mono-tag mono-tag--brass"><%= @skill.category %></span>
+        <span class="mono-tag"><%= @skill.origin %></span>
+        <%= security_badge(@skill) %>
+      </div>
+      <h1 class="skill-sheet__name"><%= @skill.name %></h1>
+      <% if @skill.description.present? %>
+        <p class="skill-sheet__description"><%= @skill.description %></p>
+      <% end %>
+    </header>
 
-  <section>
-    <h2>Installation</h2>
-    <% if @installed %>
-      <p>Installed.</p>
-      <%= button_to "Uninstall", skill_installation_path(@skill), method: :delete %>
-    <% else %>
-      <%= button_to "Install", skill_installation_path(@skill), method: :post %>
-    <% end %>
-  </section>
+    <div class="skill-controls" aria-label="Skill controls">
+      <div class="skill-controls__cell">
+        <span class="skill-controls__label">Installation</span>
+        <% if @installed %>
+          <span class="skill-controls__state skill-controls__state--armed">Installed.</span>
+          <span class="skill-controls__action">
+            <%= button_to "Uninstall", skill_installation_path(@skill),
+                  method: :delete,
+                  class: "btn btn--negative btn--mono btn--sm" %>
+          </span>
+        <% else %>
+          <span class="skill-controls__state skill-controls__state--idle">Not installed</span>
+          <span class="skill-controls__action">
+            <%= button_to "Install", skill_installation_path(@skill),
+                  method: :post,
+                  class: "btn btn--mono btn--sm" %>
+          </span>
+        <% end %>
+      </div>
 
-  <section>
-    <h2>Enablement</h2>
-    <% if @enabled %>
-      <p>Enabled.</p>
-      <%= button_to "Disable", skill_enablement_path(@skill), method: :delete %>
-    <% else %>
-      <%= button_to "Enable", skill_enablement_path(@skill), method: :post %>
-    <% end %>
-  </section>
+      <div class="skill-controls__cell">
+        <span class="skill-controls__label">Enablement</span>
+        <% if @enabled %>
+          <span class="skill-controls__state skill-controls__state--armed">Enabled.</span>
+          <span class="skill-controls__action">
+            <%= button_to "Disable", skill_enablement_path(@skill),
+                  method: :delete,
+                  class: "btn btn--ghost btn--mono btn--sm" %>
+          </span>
+        <% else %>
+          <span class="skill-controls__state skill-controls__state--idle">Disabled</span>
+          <span class="skill-controls__action">
+            <%= button_to "Enable", skill_enablement_path(@skill),
+                  method: :post,
+                  class: "btn btn--primary btn--mono btn--sm" %>
+          </span>
+        <% end %>
+      </div>
 
-  <% if Current.user.admin? %>
-    <section>
-      <h2>Admin</h2>
-      <%= button_to "Reload from disk", skill_path(@skill), method: :patch %>
+      <% if Current.user.admin? %>
+        <div class="skill-controls__cell">
+          <span class="skill-controls__label">Admin</span>
+          <span class="skill-controls__state skill-controls__state--idle">Reload from disk</span>
+          <span class="skill-controls__action">
+            <%= button_to "Reload", skill_path(@skill),
+                  method: :patch,
+                  class: "btn btn--mono btn--sm" %>
+          </span>
+        </div>
+      <% end %>
+    </div>
+
+    <section class="atelier-panel" aria-label="Skill body">
+      <header class="atelier-panel__head">
+        <h2 class="atelier-panel__title">
+          <span class="index-mark">02</span>
+          SKILL.md preview
+        </h2>
+        <span class="atelier-panel__meta">
+          <%= number_to_human_size(@skill.body.bytesize) %> · <%= @skill.body_digest[0, 12] %>
+        </span>
+      </header>
+      <div class="atelier-panel__body atelier-panel__body--flush">
+        <div class="code-sheet">
+          <pre class="code-sheet__pre"><code><%= @skill.body %></code></pre>
+        </div>
+      </div>
     </section>
-  <% end %>
+  </div>
 </section>

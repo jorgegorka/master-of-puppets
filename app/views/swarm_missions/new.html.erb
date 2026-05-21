@@ -1,9 +1,25 @@
 <% content_for :title, "New mission" %>
 
-<section class="pad max-width">
-  <header class="flex justify-between align-center">
-    <h1>New mission</h1>
-    <%= link_to "Cancel", swarm_missions_path, class: "btn btn-secondary" %>
+<section class="swarm-page">
+  <header class="atelier-head">
+    <div class="atelier-head__chrome">
+      <span class="routing-id atelier-head__id">SWARM / NEW MISSION</span>
+      <span class="atelier-head__chrome-meta">
+        <%= link_to "← Back to manifest", swarm_missions_path %>
+      </span>
+    </div>
+    <div class="atelier-head__main">
+      <div class="atelier-head__heading">
+        <span class="atelier-head__eyebrow">
+          <span aria-hidden="true">— 01</span>
+          <span>Mission spec</span>
+        </span>
+        <h1 class="atelier-head__title">Dispatch a new mission</h1>
+        <p class="atelier-head__goal">
+          The LLM will decompose this goal into assignments, then route them to agents.
+        </p>
+      </div>
+    </div>
   </header>
 
   <%= render "form", swarm_mission: @swarm_mission %>

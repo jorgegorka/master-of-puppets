@@ -1,46 +1,125 @@
 <% content_for :title, @mcp_server.name %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1><%= @mcp_server.name %></h1>
-    <div class="flex gap-half">
-      <%= link_to "Edit", edit_mcp_server_path(@mcp_server), class: "btn btn-secondary" %>
+<%
+  is_reachable = @mcp_server.reachable?
+  is_error     = @mcp_server.error?
+  is_disabled  = @mcp_server.disabled?
+%>
+
+<section class="console">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <%= link_to "MCP servers", mcp_servers_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>M-<%= sprintf("%04d", @mcp_server.id) %></span>
+      </p>
+      <h1 class="atelier-head__title">
+        <% if is_reachable %>
+          <span class="signal-lamp"><span class="signal-lamp__dot"></span></span>
+        <% elsif is_error %>
+          <span class="signal-lamp signal-lamp--burgundy"><span class="signal-lamp__dot"></span></span>
+        <% end %>
+        <span><%= @mcp_server.name %></span>
+        <%= mcp_server_status_badge(@mcp_server) %>
+      </h1>
+      <p class="atelier-head__caption">
+        Transport <span class="font-mono"><%= @mcp_server.transport_type %></span>
+        · Auth <span class="font-mono"><%= @mcp_server.auth_type %></span>
+        · Slug <span class="font-mono"><%= @mcp_server.slug %></span>
+      </p>
+    </div>
+    <div class="atelier-head__actions">
+      <%= link_to "Edit", edit_mcp_server_path(@mcp_server), class: "btn btn--ghost btn--mono" %>
       <%= button_to "Remove", mcp_server_path(@mcp_server), method: :delete,
-            class: "btn btn-danger", data: { turbo_confirm: "Remove this MCP server?" } %>
+                    class: "btn btn--destructive btn--mono",
+                    data: { turbo_confirm: "Remove this MCP server?" } %>
     </div>
   </header>
 
-  <% if flash[:notice] %><p role="status"><%= flash[:notice] %></p><% end %>
-  <% if flash[:alert]  %><p role="alert"><%= flash[:alert] %></p><% end %>
+  <% if flash[:notice] %><p role="status" class="console-flash console-flash--ok"><%= flash[:notice] %></p><% end %>
+  <% if flash[:alert]  %><p role="alert"  class="console-flash console-flash--alert"><%= flash[:alert]  %></p><% end %>
 
-  <dl>
-    <dt>Slug</dt>            <dd><%= @mcp_server.slug %></dd>
-    <dt>Transport</dt>       <dd><%= @mcp_server.transport_type %></dd>
-    <dt>URL</dt>             <dd><%= @mcp_server.url %></dd>
-    <dt>Auth type</dt>       <dd><%= @mcp_server.auth_type %></dd>
-    <dt>Status</dt>          <dd><%= mcp_server_status_badge(@mcp_server) %></dd>
-    <dt>Last checked</dt>    <dd><%= @mcp_server.last_checked_at&.iso8601 || "never" %></dd>
-    <% if @mcp_server.last_error %>
-      <dt>Last error</dt>    <dd><%= @mcp_server.last_error %></dd>
-    <% end %>
-  </dl>
+  <section class="console-section">
+    <header class="console-section__head">
+      <h2 class="console-section__title">
+        <span class="console-section__eyebrow">02</span>
+        Manifest
+      </h2>
+      <span class="console-section__meta">
+        <% if @mcp_server.last_checked_at %>
+          Checked <%= time_ago_in_words(@mcp_server.last_checked_at) %> ago
+        <% else %>
+          Never checked
+        <% end %>
+      </span>
+    </header>
 
-  <div class="flex gap-half">
-    <%= button_to "Test connectivity",  mcp_server_test_path(@mcp_server),      method: :post, class: "btn" %>
-    <%= button_to "Discover tools",     mcp_server_discovery_path(@mcp_server), method: :post, class: "btn btn-secondary" %>
-  </div>
+    <dl class="atelier-dl">
+      <dt>Slug</dt>
+      <dd><code class="mono-cell"><%= @mcp_server.slug %></code></dd>
 
-  <h2>Discovered tools (<%= @mcp_server.tools.count %>)</h2>
-  <% if @mcp_server.tools.any? %>
-    <ul class="flex flex-column gap-half">
-      <% @mcp_server.tools.order(:name).each do |t| %>
-        <li>
-          <strong><%= t.name %></strong>
-          <span class="txt-subtle"><%= t.description %></span>
-        </li>
+      <dt>Transport</dt>
+      <dd><span class="font-mono"><%= @mcp_server.transport_type %></span></dd>
+
+      <% if @mcp_server.url.present? %>
+        <dt>URL</dt>
+        <dd><code class="mono-cell"><%= @mcp_server.url %></code></dd>
       <% end %>
-    </ul>
-  <% else %>
-    <p class="txt-subtle">No tools discovered yet — click <em>Discover tools</em>.</p>
-  <% end %>
+
+      <% if @mcp_server.command_template.present? %>
+        <dt>Command</dt>
+        <dd><code class="mono-cell"><%= @mcp_server.command_template %></code></dd>
+      <% end %>
+
+      <dt>Auth</dt>
+      <dd><span class="font-mono"><%= @mcp_server.auth_type %></span></dd>
+
+      <dt>Status</dt>
+      <dd><%= mcp_server_status_badge(@mcp_server) %></dd>
+
+      <dt>Last checked</dt>
+      <dd class="font-mono nums">
+        <%= @mcp_server.last_checked_at&.iso8601 || "never" %>
+      </dd>
+
+      <% if @mcp_server.last_error %>
+        <dt>Last error</dt>
+        <dd style="color: var(--color-negative);"><%= @mcp_server.last_error %></dd>
+      <% end %>
+    </dl>
+
+    <div class="console-section__actions">
+      <%= button_to "Test connection",  mcp_server_test_path(@mcp_server),      method: :post,
+                    class: "btn btn--primary btn--mono" %>
+      <%= button_to "Discover tools",   mcp_server_discovery_path(@mcp_server), method: :post,
+                    class: "btn btn--ghost btn--mono" %>
+    </div>
+  </section>
+
+  <section class="console-section">
+    <header class="console-section__head">
+      <h2 class="console-section__title">
+        <span class="console-section__eyebrow">03</span>
+        Discovered tools
+      </h2>
+      <span class="console-section__meta"><%= pluralize(@mcp_server.tools.count, "tool") %></span>
+    </header>
+
+    <% if @mcp_server.tools.any? %>
+      <ol class="tool-routing-list">
+        <% @mcp_server.tools.order(:name).each_with_index do |t, idx| %>
+          <li class="tool-routing-list__row">
+            <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+            <span class="tool-routing-list__name"><%= t.name %></span>
+            <span class="tool-routing-list__desc"><%= t.description %></span>
+          </li>
+        <% end %>
+      </ol>
+    <% else %>
+      <p class="console-section__empty">
+        No tools discovered yet. Trigger <span class="font-mono">Discover tools</span> to fetch the manifest.
+      </p>
+    <% end %>
+  </section>
 </section>

@@ -1,27 +1,66 @@
 <% content_for :title, "Edit #{@file.path}" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1><%= @file.title.presence || @file.path %></h1>
-    <%= link_to "← Back", memory_path %>
+<section class="workbench">
+  <header class="atelier-head atelier-head--rule">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <span>Workbench / Memory</span>
+        <span>·</span>
+        <span>M-<%= sprintf("%04d", @file.id) %></span>
+      </p>
+      <h1 class="atelier-head__title"><%= @file.title.presence || @file.path %></h1>
+      <p class="atelier-head__caption">
+        <span class="browser__breadcrumb browser__breadcrumb--brass">
+          <span>memory</span>
+          <span class="browser__breadcrumb-sep">/</span>
+          <span class="browser__breadcrumb-current"><%= @file.path %></span>
+        </span>
+      </p>
+    </div>
+    <div class="atelier-head__actions">
+      <%= link_to "← Memory", memory_path, class: "btn btn--ghost btn--mono btn--sm" %>
+    </div>
   </header>
 
-  <p class="txt-subtle txt-x-small">
-    <%= @file.path %> · <%= number_to_human_size(@file.byte_size) %>
-    · digest <code><%= @file.content_digest[0, 12] %></code>
-  </p>
+  <div class="instrument-strip" style="margin-block-end: var(--block-space-double);">
+    <div class="instrument-strip__cell">
+      <dt class="instrument-strip__label">Size</dt>
+      <dd class="instrument-strip__value"><%= number_to_human_size(@file.byte_size) %></dd>
+    </div>
+    <div class="instrument-strip__cell">
+      <dt class="instrument-strip__label">Digest</dt>
+      <dd class="instrument-strip__value" style="font-size: var(--text-sm);"><%= @file.content_digest[0, 12] %></dd>
+    </div>
+    <div class="instrument-strip__cell">
+      <dt class="instrument-strip__label">Path</dt>
+      <dd class="instrument-strip__value" style="font-size: var(--text-sm);"><%= @file.path %></dd>
+    </div>
+  </div>
 
-  <%= form_with url: memory_file_path(@file.path), method: :patch, local: true do |f| %>
-    <%= f.label :content, "Body", class: "txt-small" %>
-    <%= f.text_area :content, value: @file.body, rows: 30, cols: 80, "aria-label": "Body" %>
-    <div class="flex gap pad-block-half">
-      <%= f.submit "Save" %>
-      <%= button_to "Delete", memory_file_path(@file.path), method: :delete, data: { turbo_confirm: "Delete #{@file.path}?" } %>
+  <%= form_with url: memory_file_path(@file.path), method: :patch, local: true, class: "note-editor" do |f| %>
+    <div class="note-editor__field">
+      <%= f.label :content, "Body", class: "note-editor__label" %>
+      <%= f.text_area :content, value: @file.body, rows: 30, "aria-label": "Body", class: "note-editor__textarea" %>
+    </div>
+    <div class="note-editor__controls">
+      <%= f.submit "Save", class: "btn btn--primary btn--mono" %>
+      <%= button_to "Delete file", memory_file_path(@file.path),
+            method: :delete,
+            class: "btn btn--destructive btn--mono",
+            data: { turbo_confirm: "Delete #{@file.path}?" } %>
     </div>
   <% end %>
 
-  <section class="pad-block" aria-label="Rendered preview">
-    <h2 class="txt-small">Preview</h2>
-    <article><%= simple_format(@file.body) %></article>
+  <section class="atelier-panel note-preview" aria-label="Rendered preview" style="margin-block-start: var(--block-space-double);">
+    <header class="atelier-panel__head">
+      <h2 class="atelier-panel__title">
+        <span class="index-mark">02</span>
+        Rendered preview
+      </h2>
+      <span class="atelier-panel__meta">markdown</span>
+    </header>
+    <div class="atelier-panel__body atelier-panel__body--flush">
+      <article class="note-preview__body"><%= simple_format(@file.body) %></article>
+    </div>
   </section>
 </section>

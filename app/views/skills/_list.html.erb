@@ -1,12 +1,20 @@
 <% if skills_by_category.empty? %>
-  <p class="txt-subtle">No skills installed yet.</p>
+  <p class="workbench__empty">No skills installed yet.</p>
 <% else %>
-  <% skills_by_category.each do |category, skills| %>
-    <section>
-      <h2><%= category %></h2>
-      <ul>
-        <%= render skills %>
-      </ul>
-    </section>
-  <% end %>
+  <div class="skill-board">
+    <% skills_by_category.each_with_index do |(category, skills), cat_idx| %>
+      <section class="skill-category" aria-labelledby="skill-cat-<%= cat_idx %>">
+        <header class="skill-category__head">
+          <h2 class="skill-category__title" id="skill-cat-<%= cat_idx %>">
+            <span class="skill-category__eyebrow"><%= sprintf("%02d", cat_idx + 1) %> ·</span>
+            <%= category %>
+          </h2>
+          <span class="skill-category__count"><%= pluralize(skills.size, "skill") %></span>
+        </header>
+        <ul class="skill-list">
+          <%= render skills %>
+        </ul>
+      </section>
+    <% end %>
+  </div>
 <% end %>

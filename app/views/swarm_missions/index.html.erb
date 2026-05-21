@@ -1,12 +1,60 @@
 <% content_for :title, "Missions" %>
 
-<section class="pad max-width">
-  <h1>Missions</h1>
-  <%= link_to "New mission", new_swarm_mission_path, class: "btn" %>
+<section class="swarm-page">
+  <header class="atelier-head atelier-head--lg">
+    <div class="atelier-head__chrome">
+      <span class="routing-id atelier-head__id">SWARM / MISSIONS</span>
+      <span class="signal-lamp" aria-hidden="true">
+        <span class="signal-lamp__dot"></span>
+        <span><%= pluralize(@missions.size, "mission") %> on file</span>
+      </span>
+      <% active_count = @missions.count { |m| !(m.complete? || m.cancelled? || m.planning_failed?) } %>
+      <span class="atelier-head__chrome-meta">
+        <span><%= active_count %> active</span>
+      </span>
+    </div>
+    <div class="atelier-head__main">
+      <div class="atelier-head__heading">
+        <span class="atelier-head__eyebrow">
+          <span aria-hidden="true">— 01</span>
+          <span>Mission manifest</span>
+        </span>
+        <h1 class="atelier-head__title">Missions</h1>
+      </div>
+      <div class="atelier-head__actions">
+        <%= link_to "Board", swarm_kanban_path, class: "btn btn--mono btn--sm" %>
+        <%= link_to "New mission", new_swarm_mission_path, class: "btn btn--primary btn--sm" %>
+      </div>
+    </div>
+  </header>
 
-  <ul class="card-list">
-    <% @missions.each do |m| -%>
-      <%= render "mission_row", mission: m %>
-    <% end -%>
-  </ul>
+  <% if @missions.any? %>
+    <ol class="atelier-manifest atelier-manifest--missions">
+      <% @missions.each_with_index do |m, idx| -%>
+        <li id="<%= dom_id(m) %>" class="atelier-manifest__row mission--<%= m.state %>">
+          <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+          <span class="routing-id <%= "routing-id--live" if m.executing? || m.dispatching? %>">M-<%= sprintf("%04d", m.id) %></span>
+          <%= link_to m.title, swarm_mission_path(m), class: "atelier-manifest__primary" %>
+          <span class="badge badge--<%= m.state %>"><%= m.state.humanize %></span>
+          <span class="atelier-manifest__cell nums">
+            <%= m.assignments.size %><span class="atelier-manifest__cell-suffix">assign</span>
+          </span>
+          <time class="atelier-manifest__cell--time"
+                datetime="<%= m.created_at.iso8601 %>"
+                title="<%= m.created_at.iso8601 %>">
+            <%= time_ago_in_words(m.created_at) %> ago
+          </time>
+        </li>
+      <% end -%>
+    </ol>
+  <% else %>
+    <section class="swarm-empty">
+      <p class="swarm-empty__eyebrow">No missions on file</p>
+      <h2 class="swarm-empty__title">The manifest is empty.</h2>
+      <p class="swarm-empty__body">
+        Dispatch a mission to give the swarm something to decompose and run.
+      </p>
+      <%= link_to "New mission", new_swarm_mission_path, class: "btn btn--primary btn--sm" %>
+    </section>
+  <% end %>
 </section>

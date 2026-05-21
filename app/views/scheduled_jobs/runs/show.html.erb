@@ -1,31 +1,122 @@
 <% content_for :title, "Run – #{@run.scheduled_job.name}" %>
 
-<section class="pad max-width">
-  <h1>Run <%= @run.id %></h1>
-  <p>Status: <span class="badge <%= @run.status_badge_modifier %>"><%= @run.status %></span></p>
-  <p>Duration: <%= @run.duration_seconds %>s</p>
-  <p>Cost: $<%= @run.cost_usd %> (<%= @run.prompt_tokens %> + <%= @run.completion_tokens %> tokens)</p>
+<%
+  duration = @run.duration_seconds
+  cost     = @run.cost_usd.to_f
+  prompt_t = @run.prompt_tokens.to_i
+  comp_t   = @run.completion_tokens.to_i
+%>
 
-  <h2>Output</h2>
-  <% if @run.output_truncated_at_bytes.present? %>
-    <p class="txt-subtle">
-      Output truncated at <%= number_to_human_size(ScheduledJob::Runnable::MAX_OUTPUT_BYTES) %>
-      (original size <%= number_to_human_size(@run.output_truncated_at_bytes) %>).
-      The full transcript is available on the underlying chat session.
-    </p>
-  <% end %>
-  <% if @run.output.to_s.strip.empty? %>
-    <p class="txt-subtle">No output captured.</p>
-  <% else %>
-    <pre><%= @run.output %></pre>
-  <% end %>
+<section class="console">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <%= link_to "Jobs", scheduled_jobs_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <%= link_to "J-#{sprintf("%04d", @run.scheduled_job.id)}",
+                    scheduled_job_path(@run.scheduled_job),
+                    class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <%= link_to "Runs",
+                    scheduled_job_runs_path(@run.scheduled_job),
+                    class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>R-<%= sprintf("%04d", @run.id) %></span>
+      </p>
+      <h1 class="atelier-head__title">
+        <% if @run.running? %>
+          <span class="signal-lamp"><span class="signal-lamp__dot"></span></span>
+        <% elsif @run.failed? %>
+          <span class="signal-lamp signal-lamp--burgundy"><span class="signal-lamp__dot"></span></span>
+        <% end %>
+        <span class="atelier-head__title-id">R-<%= sprintf("%04d", @run.id) %></span>
+        <span class="badge badge--<%= @run.status %>"><%= @run.status %></span>
+      </h1>
+      <p class="atelier-head__caption">
+        <span class="font-mono"><%= @run.scheduled_job.name %></span> ·
+        <%= @run.created_at.strftime("%Y-%m-%d %H:%M:%S UTC") %>
+      </p>
+    </div>
+    <div class="atelier-head__actions">
+      <% if @run.chat_session %>
+        <%= link_to "Open chat →", @run.chat_session, class: "btn btn--ghost btn--mono" %>
+      <% end %>
+    </div>
+  </header>
 
-  <% if @run.failed? %>
-    <h2>Error</h2>
-    <pre><%= @run.error_message %></pre>
-  <% end %>
+  <section class="console-section">
+    <header class="console-section__head">
+      <h2 class="console-section__title">
+        <span class="console-section__eyebrow">02</span>
+        Telemetry
+      </h2>
+    </header>
+    <div class="run-meta">
+      <span class="specimen-tag<%= " specimen-tag--brass" if cost.positive? %>">
+        <span class="specimen-tag__label">cost</span>
+        <span class="specimen-tag__value">$<%= sprintf("%.4f", cost) %></span>
+      </span>
+      <span class="specimen-tag">
+        <span class="specimen-tag__label">duration</span>
+        <span class="specimen-tag__value"><%= duration ? "#{sprintf("%.2f", duration)}s" : "—" %></span>
+      </span>
+      <span class="specimen-tag">
+        <span class="specimen-tag__label">prompt</span>
+        <span class="specimen-tag__value"><%= prompt_t %> tok</span>
+      </span>
+      <span class="specimen-tag">
+        <span class="specimen-tag__label">completion</span>
+        <span class="specimen-tag__value"><%= comp_t %> tok</span>
+      </span>
+      <% if @run.started_at %>
+        <span class="specimen-tag">
+          <span class="specimen-tag__label">started</span>
+          <span class="specimen-tag__value"><%= @run.started_at.strftime("%H:%M:%S") %></span>
+        </span>
+      <% end %>
+      <% if @run.finished_at %>
+        <span class="specimen-tag">
+          <span class="specimen-tag__label">finished</span>
+          <span class="specimen-tag__value"><%= @run.finished_at.strftime("%H:%M:%S") %></span>
+        </span>
+      <% end %>
+    </div>
+  </section>
 
-  <% if @run.chat_session %>
-    <%= link_to "Open underlying chat", @run.chat_session %>
+  <section class="console-section">
+    <header class="console-section__head">
+      <h2 class="console-section__title">
+        <span class="console-section__eyebrow">03</span>
+        Output
+      </h2>
+      <% if @run.output_truncated_at_bytes.present? %>
+        <span class="console-section__meta">
+          Truncated at <%= number_to_human_size(ScheduledJob::Runnable::MAX_OUTPUT_BYTES) %>
+        </span>
+      <% end %>
+    </header>
+    <% if @run.output_truncated_at_bytes.present? %>
+      <p class="console-section__empty">
+        Original size <%= number_to_human_size(@run.output_truncated_at_bytes) %>.
+        Full transcript on the underlying chat session.
+      </p>
+    <% end %>
+    <% if @run.output.to_s.strip.empty? %>
+      <p class="run-output run-output--empty">No output captured.</p>
+    <% else %>
+      <pre class="run-output"><%= @run.output %></pre>
+    <% end %>
+  </section>
+
+  <% if @run.failed? && @run.error_message.present? %>
+    <section class="console-section">
+      <header class="console-section__head">
+        <h2 class="console-section__title">
+          <span class="console-section__eyebrow">04</span>
+          Error
+        </h2>
+      </header>
+      <pre class="run-output" style="color: var(--color-negative);"><%= @run.error_message %></pre>
+    </section>
   <% end %>
 </section>

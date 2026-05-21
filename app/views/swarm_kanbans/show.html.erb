@@ -1,33 +1,44 @@
 <% content_for :title, "Swarm" %>
 
-<section class="kanban-page pad-section max-width-fluid">
+<section class="kanban-page">
   <header class="kanban-page__header">
     <div class="kanban-page__heading">
-      <span class="kanban-page__eyebrow">Swarm board</span>
+      <span class="kanban-page__eyebrow">
+        <span>Swarm</span>
+        <span aria-hidden="true">·</span>
+        <span>Board</span>
+      </span>
       <h1 class="kanban-page__title">Operations</h1>
     </div>
 
     <div class="kanban-page__legend">
-      <span class="kanban-page__stat">
-        <span class="kanban-page__stat-label">Missions</span>
-        <span class="kanban-page__stat-value nums"><%= @active_missions %></span>
-      </span>
-      <span class="kanban-page__stat">
-        <span class="kanban-page__stat-label">Assignments</span>
-        <span class="kanban-page__stat-value nums"><%= @assignment_total %></span>
-      </span>
-      <%= link_to "New mission", new_swarm_mission_path, class: "btn btn--primary btn--sm" %>
+      <dl class="instrument-strip">
+        <div class="instrument-strip__cell">
+          <dt>Missions</dt>
+          <dd class="nums"><%= @active_missions %></dd>
+        </div>
+        <div class="instrument-strip__cell instrument-strip__cell--signal">
+          <dt>Assignments</dt>
+          <dd class="nums"><%= @assignment_total %></dd>
+        </div>
+      </dl>
+      <%= link_to "Dispatch mission", new_swarm_mission_path,
+                  class: "btn btn--primary btn--sm" %>
     </div>
   </header>
 
   <% if @assignment_total.zero? %>
     <section class="kanban-page__empty">
-      <p class="kanban-page__empty-eyebrow">Board empty</p>
-      <p class="kanban-page__empty-title">No active missions.</p>
+      <span class="signal-lamp kanban-page__empty-lamp" aria-hidden="true">
+        <span class="signal-lamp__dot"></span>
+      </span>
+      <p class="kanban-page__empty-eyebrow">Board idle</p>
+      <h2 class="kanban-page__empty-title">No active missions.</h2>
       <p class="kanban-page__empty-body">
         Dispatch a mission and its decomposed assignments will appear here as agents pick them up.
       </p>
-      <%= link_to "Dispatch a mission →", new_swarm_mission_path, class: "btn btn--primary" %>
+      <%= link_to "Dispatch a mission", new_swarm_mission_path,
+                  class: "btn btn--primary kanban-page__empty-action" %>
     </section>
   <% else %>
     <div class="kanban" data-controller="kanban">
@@ -37,9 +48,9 @@
           <header class="kanban__column-head">
             <h2 class="kanban__column-title">
               <span class="kanban__column-dot kanban__column-dot--<%= col %>" aria-hidden="true"></span>
-              <%= col.humanize %>
+              <%= col.humanize.upcase %>
             </h2>
-            <span class="kanban__column-count nums"><%= assignments.size %></span>
+            <span class="kanban__column-count nums"><%= sprintf("%02d", assignments.size) %></span>
           </header>
           <ol class="kanban__cards" data-kanban-target="column">
             <% assignments.each do |a| -%>
@@ -63,7 +74,7 @@
                     <span class="kanban__card-agent-dot kanban__card-agent-dot--<%= a.agent_profile.status %>" aria-hidden="true"></span>
                     <%= a.agent_profile.display_name %>
                   </span>
-                  <span class="kanban__card-mission-title txt-mute">
+                  <span class="kanban__card-mission-title">
                     <%= a.swarm_mission.title.to_s.truncate(40) %>
                   </span>
                 </footer>

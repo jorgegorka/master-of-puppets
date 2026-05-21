@@ -1,5 +1,16 @@
-<li id="<%= dom_id(mission) %>" class="card mission mission--<%= mission.state %>">
-  <%= link_to mission.title, swarm_mission_path(mission) %>
-  <span class="badge"><%= mission.state.humanize %></span>
-  <span class="txt-subtle"><%= mission.assignments.size %> assignments &middot; <%= time_ago_in_words(mission.created_at) %> ago</span>
+<li id="<%= dom_id(mission) %>" class="atelier-manifest__row mission--<%= mission.state %>">
+  <span class="index-mark"><%= sprintf("%02d", local_assigns.fetch(:index, 0) + 1) %></span>
+  <span class="routing-id <%= "routing-id--live" if mission.executing? || mission.dispatching? %>">
+    M-<%= sprintf("%04d", mission.id) %>
+  </span>
+  <%= link_to mission.title, swarm_mission_path(mission), class: "atelier-manifest__primary" %>
+  <span class="badge badge--<%= mission.state %>"><%= mission.state.humanize %></span>
+  <span class="atelier-manifest__cell nums">
+    <%= mission.assignments.size %><span class="atelier-manifest__cell-suffix">assign</span>
+  </span>
+  <time class="atelier-manifest__cell--time"
+        datetime="<%= mission.created_at.iso8601 %>"
+        title="<%= mission.created_at.iso8601 %>">
+    <%= time_ago_in_words(mission.created_at) %> ago
+  </time>
 </li>

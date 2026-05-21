@@ -1,9 +1,22 @@
 <% content_for :title, "Edit #{@profile.display_name}" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1>Edit <%= @profile.display_name %></h1>
-    <%= link_to "Back", agent_profile_path(@profile), class: "btn btn-secondary" %>
+<section class="swarm-page">
+  <header class="atelier-head">
+    <div class="atelier-head__chrome">
+      <span class="routing-id atelier-head__id">AGENT / <%= @profile.slug.upcase %> / EDIT</span>
+      <span class="atelier-head__chrome-meta">
+        <%= link_to "← Back to profile", agent_profile_path(@profile) %>
+      </span>
+    </div>
+    <div class="atelier-head__main">
+      <div class="atelier-head__heading">
+        <span class="atelier-head__eyebrow">
+          <span aria-hidden="true">— 01</span>
+          <span>Edit profile</span>
+        </span>
+        <h1 class="atelier-head__title"><%= @profile.display_name %></h1>
+      </div>
+    </div>
   </header>
 
   <%= render "form", profile: @profile %>

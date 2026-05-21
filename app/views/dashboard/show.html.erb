@@ -1,133 +1,208 @@
-<% content_for :title, "Mission control" %>
+<% content_for :title, "Mission Control" %>
 
 <%= turbo_stream_from "dashboard:#{Current.user.id}" %>
 
-<section class="dashboard pad-section max-width-fluid">
-  <header class="dashboard__header">
-    <div class="dashboard__heading">
-      <span class="dashboard__eyebrow">Mission control</span>
-      <h1 class="dashboard__title">
-        <%= Current.user.email.split("@").first.capitalize %>'s console
-      </h1>
-    </div>
-    <dl class="dashboard__pulse">
-      <div class="dashboard__pulse-item">
-        <dt>Agents online</dt>
-        <dd>
-          <span class="nums"><%= @dashboard.online_agent_count %></span>
-          <span class="dashboard__pulse-total">/ <%= @dashboard.total_agent_count %></span>
-        </dd>
-      </div>
-      <div class="dashboard__pulse-item">
-        <dt>Live work</dt>
-        <dd>
-          <span class="nums"><%= @dashboard.live_assignments.size %></span>
-          <span class="dashboard__pulse-total">assignments</span>
-        </dd>
-      </div>
-      <div class="dashboard__pulse-item">
-        <dt>Active missions</dt>
-        <dd>
-          <span class="nums"><%= @dashboard.active_missions.size %></span>
-        </dd>
-      </div>
-    </dl>
-  </header>
-
+<section class="dashboard">
   <% if @dashboard.empty? %>
-    <section class="dashboard__empty">
-      <p class="dashboard__empty-prompt">No agents are running and the workspace is quiet.</p>
-      <p class="dashboard__empty-cta">
-        Press
-        <kbd>⌘</kbd><kbd>K</kbd>
-        and type <span class="font-mono">new mission</span> to dispatch one, or
-        <%= link_to "create an agent profile", agent_profiles_path %>.
-      </p>
+
+    <section class="specimen-hero specimen-hero--empty split-edge">
+      <div class="split-edge__carbon specimen-hero__carbon">
+        <span class="signal-lamp specimen-hero__lamp signal-lamp--carbon">
+          <span class="signal-lamp__dot"></span>
+          <span>Standby</span>
+        </span>
+        <h1 class="specimen-hero__title">
+          <span class="specimen-hero__title-line">Mission</span>
+          <span class="specimen-hero__title-line specimen-hero__title-line--accent">Control</span>
+        </h1>
+        <p class="specimen-hero__caption">
+          <%= Current.user.email.split("@").first.capitalize %>'s console &nbsp;·&nbsp; <%= Time.current.strftime("%a %b %d") %>
+        </p>
+      </div>
+      <div class="split-edge__seam"></div>
+      <div class="split-edge__porcelain specimen-hero__porcelain">
+        <span class="specimen-sheet__stamp">Workspace</span>
+        <h2 class="specimen-hero__empty-title">No agents armed.</h2>
+        <p class="specimen-hero__empty-body">
+          Press <kbd>⌘</kbd><kbd>K</kbd> and type <span class="font-mono">new mission</span> to dispatch one,
+          or <%= link_to "create an agent profile", agent_profiles_path %>.
+        </p>
+      </div>
     </section>
+
   <% else %>
-    <% if @dashboard.live_assignments.any? %>
-      <section class="dashboard__section dashboard__section--live">
-        <header class="dashboard__section-head">
-          <h2 class="dashboard__section-title">
-            <span class="dashboard__live-dot" aria-hidden="true"></span>
-            In flight
-          </h2>
-          <span class="dashboard__section-meta">
+
+    <%# ========== HERO ========== %>
+    <section class="specimen-hero split-edge">
+      <div class="split-edge__carbon specimen-hero__carbon">
+        <span class="signal-lamp specimen-hero__lamp signal-lamp--carbon">
+          <span class="signal-lamp__dot"></span>
+          <span>Console online</span>
+        </span>
+
+        <h1 class="specimen-hero__title">
+          <span class="specimen-hero__title-line">Mission</span>
+          <span class="specimen-hero__title-line specimen-hero__title-line--accent">Control</span>
+        </h1>
+        <p class="specimen-hero__caption">
+          <%= Current.user.email.split("@").first.capitalize %>'s console &nbsp;·&nbsp; <%= Time.current.strftime("%a %b %d") %>
+        </p>
+
+        <dl class="instrument-strip specimen-hero__instruments">
+          <div class="instrument-strip__cell">
+            <dt>Agents</dt>
+            <dd>
+              <%= @dashboard.online_agent_count %>
+              <span class="instrument-strip__suffix">/ <%= @dashboard.total_agent_count %></span>
+            </dd>
+          </div>
+          <div class="instrument-strip__cell instrument-strip__cell--signal">
+            <dt>Live</dt>
+            <dd>
+              <%= @dashboard.live_assignments.size %>
+              <span class="instrument-strip__suffix">work</span>
+            </dd>
+          </div>
+          <div class="instrument-strip__cell">
+            <dt>Missions</dt>
+            <dd><%= @dashboard.active_missions.size %></dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="split-edge__seam"></div>
+
+      <div class="split-edge__porcelain specimen-hero__porcelain">
+        <header class="specimen-sheet__head">
+          <span class="specimen-sheet__stamp">In Flight</span>
+          <span class="specimen-sheet__meta">
             <%= pluralize(@dashboard.live_assignments.size, "assignment") %>
           </span>
         </header>
-        <ol class="live-list">
-          <% @dashboard.live_assignments.each do |assignment| %>
-            <li class="live-list__row">
-              <span class="live-list__id nums"><%= "A-#{assignment.id.to_s.rjust(4, '0')}" %></span>
-              <span class="badge badge--<%= assignment.state %>"><%= assignment.state %></span>
-              <%= link_to assignment.task.to_s.truncate(96), swarm_mission_path(assignment.swarm_mission), class: "live-list__task" %>
-              <span class="live-list__agent font-mono"><%= assignment.agent_profile.display_name %></span>
-              <time class="live-list__time" datetime="<%= assignment.updated_at.iso8601 %>"
-                    title="<%= assignment.updated_at.iso8601 %>">
-                <%= time_ago_in_words(assignment.updated_at) %>
-              </time>
-            </li>
-          <% end %>
-        </ol>
-      </section>
-    <% end %>
 
-    <% if @dashboard.agents.any? %>
-      <section class="dashboard__section">
-        <header class="dashboard__section-head">
-          <h2 class="dashboard__section-title">Agents</h2>
-          <%= link_to "Manage →", agent_profiles_path, class: "dashboard__section-link" %>
-        </header>
-        <ol class="agent-list">
-          <% @dashboard.agents.each do |agent| %>
-            <li class="agent-list__row">
-              <span class="agent-list__status agent-list__status--<%= agent.status %>" aria-label="<%= agent.status %>"></span>
-              <span class="agent-list__name"><%= agent.display_name %></span>
-              <span class="agent-list__role font-mono"><%= agent.role %></span>
-              <span class="agent-list__model font-mono txt-mute"><%= agent.provider %>/<%= agent.model %></span>
-              <span class="agent-list__skills">
-                <span class="nums"><%= agent.skills.size %></span>
-                <span class="txt-mute"> skills</span>
-              </span>
-            </li>
-          <% end %>
-        </ol>
-      </section>
-    <% end %>
-
-    <%= render "activity", entries: @dashboard.activity %>
-
-    <%= render "rollups", rollup: @dashboard.rollup %>
-
-    <% if @dashboard.mcp_servers.any? || @dashboard.incidents.any? %>
-      <div class="dashboard__grid">
-        <% if @dashboard.mcp_servers.any? %>
-          <%= render "mcp_status", mcp_servers: @dashboard.mcp_servers %>
-        <% end %>
-
-        <% if @dashboard.incidents.any? %>
-          <section class="dashboard__section dashboard__section--quiet">
-            <header class="dashboard__section-head">
-              <h2 class="dashboard__section-title">Incidents</h2>
-              <span class="dashboard__section-meta">Last <%= @dashboard.incidents.size %></span>
-            </header>
-            <details class="incident-list">
-              <summary class="incident-list__summary">
-                <%= pluralize(@dashboard.incidents.size, "event") %> recorded
-              </summary>
-              <ol class="incident-list__items">
-                <% @dashboard.incidents.each do |ev| %>
-                  <li class="incident-list__row">
-                    <time class="font-mono nums txt-mute"><%= ev.occurred_at.strftime("%m-%d %H:%M") %></time>
-                    <code class="incident-list__action"><%= ev.action %></code>
-                  </li>
-                <% end %>
-              </ol>
-            </details>
-          </section>
+        <% if @dashboard.live_assignments.empty? %>
+          <p class="specimen-sheet__empty">
+            Workspace quiet. Press <kbd>⌘</kbd><kbd>K</kbd> to dispatch a mission.
+          </p>
+        <% else %>
+          <ol class="atelier-manifest atelier-manifest--printed">
+            <% @dashboard.live_assignments.each_with_index do |assignment, idx| %>
+              <li class="atelier-manifest__row">
+                <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+                <span class="routing-id routing-id--live">A-<%= sprintf("%04d", assignment.id) %></span>
+                <%= link_to assignment.task.to_s.truncate(64),
+                            swarm_mission_path(assignment.swarm_mission),
+                            class: "atelier-manifest__primary" %>
+                <span class="badge badge--<%= assignment.state %>"><%= assignment.state %></span>
+                <span class="atelier-manifest__cell font-mono"><%= assignment.agent_profile.display_name %></span>
+                <time class="atelier-manifest__cell--time"
+                      datetime="<%= assignment.updated_at.iso8601 %>"
+                      title="<%= assignment.updated_at.iso8601 %>">
+                  <%= time_ago_in_words(assignment.updated_at) %>
+                </time>
+              </li>
+            <% end %>
+          </ol>
+          <div class="routing-line routing-line--traced specimen-sheet__circuit" aria-hidden="true"></div>
         <% end %>
       </div>
-    <% end %>
+    </section>
+
+    <%# ========== BANDS ========== %>
+    <div class="dashboard__bands">
+
+      <% if @dashboard.agents.any? %>
+        <section class="dashboard__band">
+          <header class="dashboard__band-head">
+            <h2 class="dashboard__band-title">
+              <span class="dashboard__band-eyebrow">02 ·</span>
+              Agent Roster
+            </h2>
+            <%= link_to "Manage →", agent_profiles_path, class: "dashboard__band-link" %>
+          </header>
+          <ol class="agent-list">
+            <% @dashboard.agents.each do |agent| %>
+              <li class="agent-list__row">
+                <span class="agent-list__status agent-list__status--<%= agent.status %>" aria-label="<%= agent.status %>"></span>
+                <span class="agent-list__name"><%= agent.display_name %></span>
+                <span class="specimen-tag">
+                  <span class="specimen-tag__label">role</span>
+                  <span class="specimen-tag__value"><%= agent.role %></span>
+                </span>
+                <span class="specimen-tag">
+                  <span class="specimen-tag__label"><%= agent.provider %></span>
+                  <span class="specimen-tag__value"><%= agent.model %></span>
+                </span>
+                <span class="agent-list__skills">
+                  <span class="nums"><%= agent.skills.size %></span>
+                  <span class="txt-mute"> skills</span>
+                </span>
+              </li>
+            <% end %>
+          </ol>
+        </section>
+      <% end %>
+
+      <section class="dashboard__band">
+        <header class="dashboard__band-head">
+          <h2 class="dashboard__band-title">
+            <span class="dashboard__band-eyebrow">03 ·</span>
+            Activity Ledger
+          </h2>
+          <span class="dashboard__band-meta">Last 24h</span>
+        </header>
+        <%= render "activity", entries: @dashboard.activity %>
+      </section>
+
+      <section class="dashboard__band">
+        <header class="dashboard__band-head">
+          <h2 class="dashboard__band-title">
+            <span class="dashboard__band-eyebrow">04 ·</span>
+            Trends
+          </h2>
+          <span class="dashboard__band-meta">Last 14 days</span>
+        </header>
+        <%= render "rollups", rollup: @dashboard.rollup %>
+      </section>
+
+      <% if @dashboard.mcp_servers.any? || @dashboard.incidents.any? %>
+        <section class="dashboard__band">
+          <header class="dashboard__band-head">
+            <h2 class="dashboard__band-title">
+              <span class="dashboard__band-eyebrow">05 ·</span>
+              System Pulse
+            </h2>
+          </header>
+          <div class="dashboard__grid">
+            <% if @dashboard.mcp_servers.any? %>
+              <%= render "mcp_status", mcp_servers: @dashboard.mcp_servers %>
+            <% end %>
+            <% if @dashboard.incidents.any? %>
+              <section class="dashboard__section dashboard__section--quiet">
+                <header class="dashboard__section-head">
+                  <h3 class="dashboard__section-title">Incidents</h3>
+                  <span class="dashboard__section-meta">Last <%= @dashboard.incidents.size %></span>
+                </header>
+                <details class="incident-list">
+                  <summary class="incident-list__summary">
+                    <%= pluralize(@dashboard.incidents.size, "event") %> recorded
+                  </summary>
+                  <ol class="incident-list__items">
+                    <% @dashboard.incidents.each do |ev| %>
+                      <li class="incident-list__row">
+                        <time class="font-mono nums txt-mute"><%= ev.occurred_at.strftime("%m-%d %H:%M") %></time>
+                        <code class="incident-list__action"><%= ev.action %></code>
+                      </li>
+                    <% end %>
+                  </ol>
+                </details>
+              </section>
+            <% end %>
+          </div>
+        </section>
+      <% end %>
+
+    </div>
+
   <% end %>
 </section>

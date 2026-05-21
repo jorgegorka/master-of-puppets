@@ -1,124 +1,163 @@
 @layer modules {
   /* ============================================================
-     Swarm kanban — operations board.
-     Dense column-per-state, monospaced metadata, status color
-     only as a thin column tint.
+     Swarm kanban — the operations board.
+
+     Read like an instrument console, not a Trello clone. The
+     header is a calibration row. The board is a strip of named
+     bays divided by steel hairlines. Cards are FLAT specimens:
+     a routing-id, a task line, an agent specimen-tag. No drop
+     shadows, no rounded SaaS edges. Hover reveals a faint cyan
+     border — the "powered" cue. The active (running) bay carries
+     the one cyan signal moment.
      ============================================================ */
+
   .kanban-page {
-    display:        flex;
-    flex-direction: column;
-    gap:            var(--block-space-double);
+    display:         flex;
+    flex-direction:  column;
+    padding-block:   var(--block-space) var(--block-space-double);
+    padding-inline:  var(--gutter-app);
+    max-inline-size: var(--main-width-wide);
+    margin-inline:   auto;
+    gap:             0;
   }
 
+  /* ---------- Page header — calibration row ----------
+     Eyebrow, mission title, then an instrument-strip with live
+     counts on the right. Separated from the board by a steel
+     hairline. */
   .kanban-page__header {
     display:               grid;
     grid-template-columns: 1fr auto;
     align-items:           end;
-    gap:                   var(--block-space);
-    padding-block-end:     var(--block-space-half);
-    border-block-end:      1px solid var(--color-rule);
+    gap:                   var(--block-space-double);
+    padding-block-end:     var(--block-space);
+    border-block-end:      var(--hairline);
   }
   .kanban-page__heading {
     display:        flex;
     flex-direction: column;
-    gap:            0.2rem;
+    gap:            0.4rem;
   }
   .kanban-page__eyebrow {
     font-family:    var(--font-mono);
     font-size:      var(--text-micro);
     text-transform: uppercase;
     letter-spacing: var(--tracking-caps);
-    color:          var(--color-signal);
+    color:          var(--color-ink-mute);
+    display:        inline-flex;
+    align-items:    center;
+    gap:            0.7ch;
+    font-variant-numeric: tabular-nums;
   }
   .kanban-page__title {
-    margin:        0;
-    font-size:     var(--text-3xl);
-    font-weight:   600;
-    line-height:   1.05;
-    letter-spacing: var(--tracking-tight);
+    margin:         0;
+    font-size:      var(--text-3xl);
+    font-weight:    600;
+    line-height:    1;
+    letter-spacing: -0.018em;
+    color:          var(--color-ink);
   }
 
   .kanban-page__legend {
     display:     flex;
     align-items: center;
-    gap:         2ch;
+    gap:         var(--block-space);
   }
-  .kanban-page__stat {
-    display:        flex;
-    flex-direction: column;
-    gap:            0.2rem;
-    padding-inline: 1ch;
-    border-inline-start: 1px solid var(--color-rule);
+  .kanban-page__legend .instrument-strip {
+    border: 0;
+    background: transparent;
   }
-  .kanban-page__stat:first-child {
-    border-inline-start: 0;
-    padding-inline-start: 0;
-  }
-  .kanban-page__stat-label {
-    font-family:    var(--font-mono);
-    font-size:      var(--text-micro);
-    text-transform: uppercase;
-    letter-spacing: var(--tracking-caps);
-    color:          var(--color-ink-mute);
-  }
-  .kanban-page__stat-value {
-    font-family:    var(--font-mono);
-    font-size:      var(--text-lg);
-    font-weight:    600;
-    color:          var(--color-ink);
-    line-height:    1;
-    font-variant-numeric: tabular-nums;
+  .kanban-page__legend .instrument-strip__cell {
+    padding-block: 0;
+    padding-inline: 1.2ch;
   }
 
-  /* ---------- Board grid ---------- */
+  /* ---------- Board grid ----------
+     Five bays divided by steel rules. No card-style outer
+     borders; the rules carry the structure. */
   .kanban {
-    --kanban-column-min: 12rem;
     display:               grid;
-    grid-template-columns: repeat(5, minmax(var(--kanban-column-min), 1fr));
-    gap:                   0.7ch;
-    align-items:           start;
+    grid-template-columns: repeat(5, minmax(13rem, 1fr));
+    gap:                   0;
+    margin-block-start:    var(--block-space);
+    border:                var(--hairline);
+    background:            color-mix(in oklch, var(--color-canvas-sunken) 30%, transparent);
   }
 
-  /* ---------- Column ---------- */
+  /* ---------- Column (bay) ---------- */
   .kanban__column {
     display:        flex;
     flex-direction: column;
-    gap:            var(--block-space-half);
-    padding-block:  0.5rem 0.8rem;
-    padding-inline: 0.5rem;
-    background:     color-mix(in oklch, var(--color-canvas-sunken) 50%, transparent);
-    border:         1px solid color-mix(in oklch, var(--color-rule) 60%, transparent);
-    border-radius:  var(--radius);
-    min-block-size: 14rem;
+    gap:            0;
+    padding:        0;
+    border-inline-start: var(--hairline);
+    min-block-size: 22rem;
     position:       relative;
   }
+  .kanban__column:first-child { border-inline-start: 0; }
 
+  /* State-color hairline at the top of each bay — reads as the
+     calibration tick. Running bay carries the cyan trace. */
   .kanban__column::before {
-    /* state-color hairline at the top of each column */
     content: "";
     position: absolute;
     inset-inline: 0;
     inset-block-start: 0;
     block-size: 2px;
-    border-radius: var(--radius) var(--radius) 0 0;
-    opacity: 0.7;
+    background: var(--color-steel-soft);
+    pointer-events: none;
   }
   .kanban__column--pending::before    { background: var(--color-ink-mute); }
   .kanban__column--dispatched::before { background: var(--color-waiting); }
-  .kanban__column--running::before    { background: var(--color-signal); }
+  .kanban__column--running::before    {
+    background: var(--color-signal);
+    box-shadow: 0 0 8px var(--color-signal-glow);
+  }
   .kanban__column--blocked::before    { background: var(--color-negative); }
   .kanban__column--completed::before  { background: var(--color-positive); }
 
+  /* Running column gets a quiet cyan trace running across its
+     hairline — the one signal moment on the board. */
+  .kanban__column--running::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 0;
+    block-size: 2px;
+    background: linear-gradient(
+      to right,
+      transparent 0%,
+      var(--color-signal-trace) 45%,
+      var(--color-signal) 50%,
+      var(--color-signal-trace) 55%,
+      transparent 100%
+    );
+    inline-size: 30%;
+    animation: kanban-trace 4.5s var(--ease-in-out-quint) infinite;
+    pointer-events: none;
+  }
+  @keyframes kanban-trace {
+    0%   { transform: translateX(-110%); opacity: 0; }
+    8%   { opacity: 1; }
+    50%  { opacity: 1; }
+    92%  { opacity: 0.6; }
+    100% { transform: translateX(370%); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .kanban__column--running::after { animation: none; opacity: 0.5; transform: translateX(35%); }
+  }
+
+  /* ---------- Column head — label + count ---------- */
   .kanban__column-head {
     display:         flex;
     align-items:     center;
     justify-content: space-between;
     gap:             0.7ch;
-    padding-block:   0.35rem 0.35rem;
-    padding-inline:  0.35rem;
-    border-block-end: 1px solid color-mix(in oklch, var(--color-rule) 40%, transparent);
+    padding-block:   0.7rem 0.6rem;
+    padding-inline:  0.85rem;
+    border-block-end: var(--hairline);
+    background:      color-mix(in oklch, var(--color-canvas-sunken) 50%, transparent);
   }
-
   .kanban__column-title {
     display:        inline-flex;
     align-items:    center;
@@ -131,31 +170,37 @@
     letter-spacing: var(--tracking-caps);
     color:          var(--color-ink-soft);
   }
-
   .kanban__column-dot {
-    inline-size: 0.55em;
-    block-size:  0.55em;
+    inline-size:  0.5em;
+    block-size:   0.5em;
     border-radius: 50%;
+    flex-shrink:  0;
   }
   .kanban__column-dot--pending    { background: var(--color-ink-mute); }
   .kanban__column-dot--dispatched { background: var(--color-waiting); }
-  .kanban__column-dot--running    { background: var(--color-signal); box-shadow: 0 0 6px var(--color-signal-glow); animation: pulse-dot var(--duration-pulse) var(--ease-out-quart) infinite; }
+  .kanban__column-dot--running    {
+    background: var(--color-signal);
+    box-shadow: 0 0 6px var(--color-signal-glow);
+    animation: pulse-dot var(--duration-pulse) var(--ease-out-quart) infinite;
+  }
   .kanban__column-dot--blocked    { background: var(--color-negative); }
   .kanban__column-dot--completed  { background: var(--color-positive); }
 
   .kanban__column-count {
     font-family:    var(--font-mono);
-    font-size:      var(--text-xs);
+    font-size:      var(--text-sm);
     color:          var(--color-ink);
     font-weight:    600;
     font-variant-numeric: tabular-nums;
+    line-height:    1;
   }
 
-  /* ---------- Cards ---------- */
+  /* ---------- Cards (flat specimens) ----------
+     A vertical stack inside each bay. No outer card border by
+     default — dashed rule between cards. */
   .kanban__cards {
     display:        flex;
     flex-direction: column;
-    gap:            0.45rem;
     margin:         0;
     padding:        0;
     list-style:     none;
@@ -166,167 +211,243 @@
   .kanban__card {
     display:        flex;
     flex-direction: column;
-    gap:            0.35rem;
-    padding-block:  0.55rem;
-    padding-inline: 0.7rem;
-    background:     var(--color-canvas);
-    border:         1px solid var(--color-rule);
-    border-radius:  var(--radius-sm);
+    gap:            0.4rem;
+    padding-block:  0.7rem;
+    padding-inline: 0.85rem;
+    background:     transparent;
+    border:         0;
+    border-block-end: 1px dashed color-mix(in oklch, var(--color-rule) 70%, transparent);
+    border-inline-start: 2px solid transparent;
     cursor:         grab;
     transition:
-      border-color var(--duration-instant) var(--ease-out-quart),
-      transform var(--duration-quick) var(--ease-out-expo),
-      box-shadow var(--duration-quick) var(--ease-out-quart);
+      background-color var(--duration-instant) var(--ease-out-quart),
+      border-color     var(--duration-instant) var(--ease-out-quart),
+      transform        var(--duration-quick)   var(--ease-out-expo);
   }
+  .kanban__card:last-child { border-block-end: 0; }
   .kanban__card:hover {
-    border-color: var(--color-rule-strong);
-    box-shadow: var(--shadow-pop);
+    background: color-mix(in oklch, var(--color-canvas-raise) 55%, transparent);
+    border-inline-start-color: var(--color-signal);
   }
   .kanban__card:active { cursor: grabbing; }
+
+  /* Sortable.js states */
   .kanban__card.sortable-ghost {
     opacity: 0.35;
     background: var(--color-signal-wash);
-    border-color: var(--color-signal);
+    border-inline-start-color: var(--color-signal);
   }
-  .kanban__card.sortable-chosen { transform: rotate(-0.5deg); }
-
-  /* Running cards wear the amber as a faint left edge to call them out */
-  .kanban__card--running {
-    border-inline-start: 2px solid var(--color-signal);
-  }
-  .kanban__card--blocked {
-    border-inline-start: 2px solid var(--color-negative);
+  .kanban__card.sortable-chosen {
+    background: color-mix(in oklch, var(--color-canvas-raise) 70%, transparent);
+    transform: translateY(-1px);
   }
 
+  /* Running cards carry the cyan signal on the left edge by
+     default. Blocked cards carry burgundy. */
+  .kanban__card--running { border-inline-start-color: var(--color-signal); }
+  .kanban__card--blocked { border-inline-start-color: var(--color-negative); }
+
+  /* ---------- Card head (routing-id + mission + time) ---------- */
   .kanban__card-head {
-    display:         flex;
-    align-items:     baseline;
-    justify-content: space-between;
-    gap:             0.7ch;
-    font-family:     var(--font-mono);
-    font-size:       var(--text-micro);
-    color:           var(--color-ink-mute);
+    display:        flex;
+    align-items:    baseline;
+    gap:            0.7ch;
+    flex-wrap:      wrap;
   }
-  .kanban__card-id      { color: var(--color-signal); font-weight: 600; }
-  .kanban__card-mission { color: var(--color-ink-mute); }
-  .kanban__card-time    {
-    color: var(--color-ink-mute);
+  .kanban__card-id {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    color:          var(--color-ink-mute);
+    font-weight:    500;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+    border-block-end: 1px solid var(--color-steel-soft);
+    padding-block-end: 1px;
+    white-space:    nowrap;
+  }
+  .kanban__card--running .kanban__card-id {
+    color: var(--color-signal);
+    border-block-end-color: var(--color-signal);
+  }
+  .kanban__card-mission {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    color:          var(--color-ink-mute);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    font-variant-numeric: tabular-nums;
+  }
+  .kanban__card-time {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    color:          var(--color-ink-mute);
     font-variant-numeric: tabular-nums;
     margin-inline-start: auto;
+    white-space:    nowrap;
   }
 
+  /* ---------- Card body ---------- */
   .kanban__card-link {
-    color: var(--color-ink);
+    color:           var(--color-ink);
     text-decoration: none;
-    display: block;
+    display:         block;
   }
-  .kanban__card-link:hover { color: var(--color-signal); text-decoration: none; }
-
+  .kanban__card-link:hover {
+    color: var(--color-signal);
+    text-decoration: none;
+  }
   .kanban__card-task {
     margin:        0;
     font-size:     var(--text-sm);
     line-height:   1.4;
     color:         inherit;
+    font-weight:   500;
     display:       -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     overflow:      hidden;
   }
 
+  /* ---------- Card foot — agent specimen-tag + mission title ---------- */
   .kanban__card-foot {
     display:         flex;
     align-items:     center;
     justify-content: space-between;
     gap:             0.7ch;
-    margin-block-start: 0.15rem;
-    padding-block-start: 0.4rem;
-    border-block-start: 1px dashed color-mix(in oklch, var(--color-rule) 50%, transparent);
+    margin-block-start: 0.1rem;
     font-family:     var(--font-mono);
     font-size:       var(--text-micro);
   }
   .kanban__card-agent {
     display:        inline-flex;
     align-items:    center;
-    gap:            0.5ch;
+    gap:            0.55ch;
     color:          var(--color-ink-soft);
+    min-inline-size: 0;
+    overflow:       hidden;
+    text-overflow:  ellipsis;
+    white-space:    nowrap;
   }
   .kanban__card-agent-dot {
-    inline-size: 0.45em;
-    block-size:  0.45em;
+    inline-size:   0.45em;
+    block-size:    0.45em;
     border-radius: 50%;
-    background: var(--color-ink-mute);
+    background:    var(--color-ink-mute);
+    flex-shrink:   0;
   }
-  .kanban__card-agent-dot--online  { background: var(--color-positive); }
+  .kanban__card-agent-dot--online  {
+    background: var(--color-signal);
+    box-shadow: 0 0 4px var(--color-signal-glow);
+  }
   .kanban__card-agent-dot--away    { background: var(--color-waiting); }
   .kanban__card-agent-dot--offline { background: var(--color-ink-mute); }
 
   .kanban__card-mission-title {
-    overflow:     hidden;
-    text-overflow: ellipsis;
-    white-space:  nowrap;
+    overflow:       hidden;
+    text-overflow:  ellipsis;
+    white-space:    nowrap;
     min-inline-size: 0;
-    text-align: end;
     max-inline-size: 18ch;
+    text-align:     end;
+    color:          var(--color-ink-mute);
   }
 
   /* ---------- Per-column empty hint ---------- */
   .kanban__column-empty {
-    padding-block: 1.2rem 0.6rem;
-    text-align: center;
-    font-family: var(--font-mono);
-    font-size: var(--text-micro);
+    margin:        0.7rem 0.85rem;
+    padding-block: 0.7rem;
+    padding-inline: 0.7rem;
+    text-align:    center;
+    font-family:   var(--font-mono);
+    font-size:     var(--text-micro);
     text-transform: uppercase;
     letter-spacing: var(--tracking-caps);
-    color: var(--color-ink-mute);
-    border: 1px dashed color-mix(in oklch, var(--color-rule) 40%, transparent);
-    border-radius: var(--radius-sm);
+    color:         var(--color-ink-mute);
+    border:        1px dashed color-mix(in oklch, var(--color-rule) 50%, transparent);
     min-block-size: 3rem;
-    display: grid;
-    place-items: center;
+    display:       grid;
+    place-items:   center;
   }
 
-  /* ---------- Board-empty state ---------- */
+  /* ---------- Board-empty state ----------
+     A printed specimen card, not a generic empty-state. Routes
+     the eye to the dispatch action via a cyan border lamp. */
   .kanban-page__empty {
     margin-block-start: var(--block-space);
-    padding-block:    var(--block-space-quad);
-    padding-inline:   var(--inline-space-double);
-    border:           1px dashed color-mix(in oklch, var(--color-rule) 80%, transparent);
-    border-radius:    var(--radius);
-    text-align:       center;
-    background:       color-mix(in oklch, var(--color-canvas-sunken) 30%, transparent);
-    display:          flex;
-    flex-direction:   column;
-    align-items:      center;
-    gap:              0.5rem;
+    padding-block:      var(--block-space-quad);
+    padding-inline:     var(--gutter-section);
+    border:             var(--hairline);
+    background:         color-mix(in oklch, var(--color-canvas-sunken) 30%, transparent);
+    box-shadow:         var(--shadow-etched);
+    text-align:         start;
+    display:            grid;
+    grid-template-columns: auto 1fr;
+    gap:                0 var(--block-space);
+    align-items:        center;
+  }
+  .kanban-page__empty-lamp {
+    grid-row: 1 / span 3;
+    align-self: center;
   }
   .kanban-page__empty-eyebrow {
+    margin: 0;
     font-family:    var(--font-mono);
     font-size:      var(--text-micro);
     text-transform: uppercase;
     letter-spacing: var(--tracking-caps);
-    color:          var(--color-ink-mute);
-    margin:         0;
+    color:          var(--color-signal);
   }
   .kanban-page__empty-title {
-    font-size: var(--text-xl);
-    font-weight: 600;
-    color: var(--color-ink);
     margin: 0;
+    font-size:   var(--text-xl);
+    font-weight: 600;
+    color:       var(--color-ink);
+    letter-spacing: -0.012em;
   }
   .kanban-page__empty-body {
-    max-inline-size: 50ch;
-    color: var(--color-ink-soft);
-    margin: 0 0 1rem;
+    margin: 0;
+    max-inline-size: 56ch;
+    color:           var(--color-ink-soft);
+    font-size:       var(--text-sm);
+  }
+  .kanban-page__empty-action {
+    grid-column: 2;
+    margin-block-start: var(--block-space);
+    justify-self: start;
   }
 
-  /* ---------- Mobile ---------- */
-  @media (max-width: 64rem) {
+  /* ---------- Responsive ---------- */
+  @media (max-width: 80rem) {
+    .kanban {
+      grid-template-columns: repeat(3, minmax(13rem, 1fr));
+    }
+    .kanban__column:nth-child(4) { border-inline-start: 0; border-block-start: var(--hairline); }
+  }
+  @media (max-width: 56rem) {
     .kanban {
       grid-template-columns: 1fr;
-      gap: var(--block-space-half);
     }
+    .kanban__column {
+      border-inline-start: 0;
+      border-block-start: var(--hairline);
+      min-block-size: 0;
+    }
+    .kanban__column:first-child { border-block-start: 0; }
     .kanban-page__header {
       grid-template-columns: 1fr;
+      gap: var(--block-space);
+    }
+    .kanban-page__legend {
+      justify-self: start;
+    }
+    .kanban-page__empty {
+      grid-template-columns: 1fr;
+    }
+    .kanban-page__empty-lamp {
+      grid-row: auto;
+    }
+    .kanban-page__empty-action {
+      grid-column: 1;
     }
   }
 }

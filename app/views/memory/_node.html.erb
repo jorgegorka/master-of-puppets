@@ -1,12 +1,22 @@
-<li>
-  <% if node.directory %>
-    <strong><%= node.name %></strong>/
-    <% if node.children.any? %>
-      <ul class="flex flex-column gap-quarter pad-inline-start">
+<% if node.directory %>
+  <li class="tree__entry tree__entry--directory">
+    <span class="tree__mark" aria-hidden="true">├─</span>
+    <span class="tree__name">
+      <%= node.name %><span class="tree__directory-suffix">/</span>
+    </span>
+    <span></span>
+  </li>
+  <% if node.children.any? %>
+    <li>
+      <ul class="tree tree--nested">
         <%= render partial: "memory/node", collection: node.children, as: :node %>
       </ul>
-    <% end %>
-  <% else %>
-    <%= link_to node.name, memory_file_path(node.path) %>
+    </li>
   <% end %>
-</li>
+<% else %>
+  <li class="tree__entry tree__entry--file">
+    <span class="tree__mark" aria-hidden="true">─</span>
+    <%= link_to node.name, memory_file_path(node.path), class: "tree__name" %>
+    <span class="tree__size"><%= node.size_bytes && number_to_human_size(node.size_bytes) %></span>
+  </li>
+<% end %>

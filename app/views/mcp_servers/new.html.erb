@@ -1,9 +1,18 @@
 <% content_for :title, "New MCP server" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1>New MCP server</h1>
-    <%= link_to "Cancel", mcp_servers_path, class: "btn btn-secondary" %>
+<section class="console console--narrow">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <%= link_to "MCP servers", mcp_servers_path, class: "atelier-head__eyebrow-link" %>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>New</span>
+      </p>
+      <h1 class="atelier-head__title">Register a server</h1>
+      <p class="atelier-head__caption">
+        Point at an HTTP/SSE endpoint or stdio command. Discover tools once it's reachable.
+      </p>
+    </div>
   </header>
 
   <%= render "form", mcp_server: @mcp_server %>

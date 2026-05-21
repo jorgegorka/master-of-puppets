@@ -1,29 +1,54 @@
 <% content_for :title, "MCP servers" %>
 
-<section class="pad max-width center">
-  <header class="flex justify-between align-center">
-    <h1>MCP servers</h1>
-    <%= link_to "+ Add server", new_mcp_server_path, class: "btn" %>
+<section class="console">
+  <header class="atelier-head">
+    <div class="atelier-head__heading">
+      <p class="atelier-head__eyebrow">
+        <span>01</span>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span>MCP servers</span>
+        <span class="atelier-head__eyebrow-sep">·</span>
+        <span><%= @mcp_servers.size.to_s.rjust(2, "0") %> registered</span>
+      </p>
+      <h1 class="atelier-head__title">Servers</h1>
+      <p class="atelier-head__caption">
+        Outbound MCP endpoints. Each exposes tools the chat loop can call. Test reachability before enabling.
+      </p>
+    </div>
+    <div class="atelier-head__actions">
+      <%= link_to "+ Add server", new_mcp_server_path, class: "btn btn--primary btn--mono" %>
+    </div>
   </header>
 
-  <% if flash[:notice] %><p role="status"><%= flash[:notice] %></p><% end %>
-  <% if flash[:alert]  %><p role="alert"><%= flash[:alert] %></p><% end %>
+  <% if flash[:notice] %><p role="status" class="console-flash console-flash--ok"><%= flash[:notice] %></p><% end %>
+  <% if flash[:alert]  %><p role="alert"  class="console-flash console-flash--alert"><%= flash[:alert]  %></p><% end %>
 
   <% if @mcp_servers.any? %>
-    <ul class="flex flex-column gap-half">
-      <% @mcp_servers.each do |server| %>
-        <li class="pad-block-half flex justify-between align-center">
-          <div>
-            <%= link_to server.name, mcp_server_path(server) %>
-            <%= mcp_server_status_badge(server) %>
-          </div>
-          <span class="txt-subtle txt-x-small">
-            <%= server.transport_type %> · <%= server.tools.count %> tools
+    <ol class="atelier-manifest atelier-manifest--mcp">
+      <% @mcp_servers.each_with_index do |server, idx| %>
+        <li class="atelier-manifest__row">
+          <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+          <%= link_to "M-#{sprintf("%04d", server.id)}",
+                      mcp_server_path(server),
+                      class: "routing-id#{server.reachable? ? " routing-id--live" : ""}" %>
+          <%= link_to server.name, mcp_server_path(server), class: "atelier-manifest__primary" %>
+          <% if server.url.present? %>
+            <code class="mono-cell mono-cell--url" title="<%= server.url %>"><%= server.url %></code>
+          <% else %>
+            <code class="mono-cell mono-cell--url" title="<%= server.command_template %>">
+              <%= server.command_template %>
+            </code>
+          <% end %>
+          <%= mcp_server_status_badge(server) %>
+          <span class="atelier-manifest__cell">
+            <span class="atelier-manifest__cell-label">tools</span><%= server.tools.count %>
           </span>
         </li>
       <% end %>
-    </ul>
+    </ol>
   <% else %>
-    <p class="txt-subtle">No MCP servers yet. Add one to extend the chat tool loop with external data.</p>
+    <p class="console-section__empty">
+      No MCP servers yet. Add one to extend the chat tool loop with external data.
+    </p>
   <% end %>
 </section>

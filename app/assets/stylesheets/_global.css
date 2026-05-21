@@ -1,63 +1,94 @@
 /* ============================================================
-   Master of Puppets — design tokens
+   Master of Puppets — design tokens.
    ------------------------------------------------------------
-   Strategy: Committed. One signal-amber carries identity; the
-   canvas is warm graphite (default) or paper-warm (light). All
-   neutrals are tinted toward amber by 0.005 chroma so the brand
-   colour and the surfaces feel like one material.
+   The Specimen Console.
 
-   Tokens are layered: raw OKLCH triples → semantic aliases.
-   Themes redefine ONLY the semantic layer.
+   Strategy: a restrained material palette with one live signal.
+   Carbon and Graphite carry the dark surfaces (hue 245, a hair
+   of warmth via 245→260 blended later by perception). Porcelain
+   and Paper Edge carry the light surfaces (hue 80, a warm tan
+   tint). Brushed Steel lives on the rule layer. Aged Brass is a
+   rare warmth (spend, cost). Signal Cyan (hue 215) is the only
+   live accent and never decorative. Oxide Burgundy (hue 20)
+   marks destructive intent and failed state.
+
+   Raw OKLCH triples (--lch-*) feed semantic role aliases
+   (--color-*). Themes redefine ONLY the semantic layer.
    ============================================================ */
 
 @layer reset, base, components, modules, utilities, native, platform;
 
 /* ----------------------------------------------------------
-   Raw palette (never used directly in components)
-   Hue 60 = warm amber; neutrals are tinted toward it.
+   Raw palette
+   ----------------------------------------------------------
+   Two material families:
+   - Carbon family: hue 245, very low chroma, the dark side.
+   - Porcelain family: hue 80, low chroma, the light side.
+   - Ink family: hue 245 with a touch of chroma — reads as a
+     very cool near-black on paper. Pairs against Porcelain like
+     graphite on a hot-pressed sheet.
+   - Signal Cyan (215), Oxide Burgundy (20), Aged Brass (78).
    ---------------------------------------------------------- */
 :root {
-  /* Achromatic warm scale — never #000, never #fff */
-  --lch-graphite-deeper:  10% 0.005 60;
-  --lch-graphite-deep:    14% 0.006 60;
-  --lch-graphite:         18% 0.006 60;
-  --lch-graphite-raise:   22% 0.007 60;
-  --lch-graphite-line:    30% 0.009 60;
-  /* "mute" is the brightness floor for any text the user might need to read
-     (small caps labels, mono meta, ticker captions). It must pass WCAG AA
-     against --lch-graphite — anything dimmer belongs in --color-rule. */
-  --lch-graphite-mute:    66% 0.008 60;
-  --lch-graphite-soft:    78% 0.007 60;
-  --lch-graphite-bright:  92% 0.005 60;
+  /* Carbon — dark surfaces */
+  --lch-carbon-pit:        6%  0.010 245;   /* deepest, beneath everything */
+  --lch-carbon-deep:       10% 0.012 245;   /* shadow base, sunken inputs */
+  --lch-carbon:            14% 0.012 245;   /* page canvas */
+  --lch-carbon-raise:      19% 0.014 245;   /* elevated surfaces */
+  --lch-carbon-rule:       26% 0.014 245;   /* fine rules in dark */
+  --lch-carbon-line:       34% 0.012 245;   /* prominent rules in dark */
 
-  --lch-paper-canvas:     97% 0.008 60;
-  --lch-paper-raise:      99% 0.005 60;
-  --lch-paper-sunken:     93% 0.012 60;
-  --lch-paper-rule:       82% 0.010 60;
-  --lch-paper-line:       72% 0.010 60;
+  /* Porcelain — light surfaces */
+  --lch-porcelain-bright:  99%  0.006 80;   /* brightest paper */
+  --lch-porcelain:         96.5% 0.012 80;  /* primary light canvas */
+  --lch-porcelain-sunken:  93%  0.012 80;   /* sunken input on paper */
+  --lch-paper-edge:        91%  0.014 80;   /* hairline separator */
+  --lch-paper-rule:        82%  0.014 80;   /* visible rule */
+  --lch-paper-line:        72%  0.014 80;   /* emphasized rule */
 
-  --lch-ink-deep:         16% 0.008 60;
-  --lch-ink:              22% 0.008 60;
-  --lch-ink-soft:         34% 0.008 60;
-  --lch-ink-mute:         48% 0.008 60;
+  /* Ink — text on paper */
+  --lch-ink-deep:          14% 0.014 245;
+  --lch-ink:               22% 0.014 245;
+  --lch-ink-soft:          38% 0.012 245;
+  --lch-ink-mute:          52% 0.012 245;
 
-  /* Signal-amber — the one accent that carries identity weight */
-  --lch-signal:           76% 0.165 60;   /* canonical amber */
-  --lch-signal-deep:      62% 0.180 55;   /* armed/active */
-  --lch-signal-soft:      88% 0.085 65;   /* lifted amber for hover/wash */
-  --lch-signal-glow:      80% 0.180 60;   /* used in box-shadow for glow */
+  /* Smoke — secondary copy that must pass AA on Carbon */
+  --lch-smoke-bright:      94% 0.006 245;
+  --lch-smoke:             78% 0.008 245;
+  --lch-smoke-soft:        66% 0.010 245;   /* AA on Carbon */
+  --lch-smoke-mute:        54% 0.010 245;   /* tertiary, decorative */
 
-  /* Status — muted complements; amber must always win the eye */
-  --lch-positive:         72% 0.125 150;  /* subdued green */
-  --lch-positive-deep:    56% 0.145 150;
-  --lch-negative:         64% 0.190  25;  /* saturated red, urgent */
-  --lch-negative-deep:    52% 0.205  25;
-  --lch-waiting:          80% 0.060  70;  /* paper-warm "in flight" */
-  --lch-info:             70% 0.110 220;  /* cool blue, used sparingly */
+  /* Signal Cyan — the only live accent */
+  --lch-signal:            78% 0.155 215;   /* canonical cyan */
+  --lch-signal-deep:       64% 0.180 215;   /* armed/active */
+  --lch-signal-soft:       88% 0.085 215;   /* hover wash */
+  --lch-signal-glow:       80% 0.180 215;   /* box-shadow base */
+  --lch-signal-ink:        14% 0.020 215;   /* text on top of cyan */
+
+  /* Oxide Burgundy — destructive intent + failed state */
+  --lch-burgundy:          58% 0.170  20;   /* on dark — must read clearly */
+  --lch-burgundy-deep:     42% 0.190  20;
+  --lch-burgundy-soft:     76% 0.080  20;
+
+  /* Brushed Steel — divider material */
+  --lch-steel:             70% 0.010 245;
+  --lch-steel-soft:        56% 0.010 245;
+
+  /* Aged Brass — warmth, money, time */
+  --lch-brass:             72% 0.045 78;
+  --lch-brass-deep:        58% 0.060 78;
+  --lch-brass-soft:        86% 0.035 78;
+
+  /* Status complements — subordinate to signal */
+  --lch-positive:          72% 0.125 150;
+  --lch-positive-deep:     56% 0.145 150;
+  --lch-waiting:           80% 0.060  70;
+  --lch-info:              70% 0.110 220;
 }
 
 /* ----------------------------------------------------------
-   Default theme — claude-official → warm graphite
+   Default theme — Carbon (dark)
+   Operations console: a graphite room with one cyan circuit.
    ---------------------------------------------------------- */
 :root,
 :root[data-theme="claude-official"],
@@ -66,46 +97,78 @@
 :root[data-theme="mono"] {
   color-scheme: dark;
 
-  --color-canvas:         oklch(var(--lch-graphite));
-  --color-canvas-raise:   oklch(var(--lch-graphite-raise));
-  --color-canvas-sunken:  oklch(var(--lch-graphite-deep));
-  --color-canvas-deepest: oklch(var(--lch-graphite-deeper));
+  --color-canvas:         oklch(var(--lch-carbon));
+  --color-canvas-raise:   oklch(var(--lch-carbon-raise));
+  --color-canvas-sunken:  oklch(var(--lch-carbon-deep));
+  --color-canvas-deepest: oklch(var(--lch-carbon-pit));
 
-  --color-ink:            oklch(var(--lch-graphite-bright));
-  --color-ink-soft:       oklch(var(--lch-graphite-soft));
-  --color-ink-mute:       oklch(var(--lch-graphite-mute));
-  --color-ink-inverted:   oklch(var(--lch-graphite-deep));
+  /* Atelier roles — semantic names for the two material sides
+     so dashboard / hero compositions can address them directly,
+     independent of the active theme. */
+  --color-carbon:         oklch(var(--lch-carbon));
+  --color-carbon-deep:    oklch(var(--lch-carbon-deep));
+  --color-carbon-raise:   oklch(var(--lch-carbon-raise));
+  --color-porcelain:      oklch(var(--lch-porcelain));
+  --color-porcelain-edge: oklch(var(--lch-paper-edge));
 
-  --color-rule:           oklch(var(--lch-graphite-line));
-  --color-rule-soft:      oklch(var(--lch-graphite-raise));
-  --color-rule-strong:    oklch(var(--lch-graphite-mute));
+  --color-ink:            oklch(var(--lch-smoke-bright));
+  --color-ink-soft:       oklch(var(--lch-smoke));
+  --color-ink-mute:       oklch(var(--lch-smoke-soft));
+  --color-ink-inverted:   oklch(var(--lch-carbon-deep));
 
+  --color-rule:           oklch(var(--lch-carbon-rule));
+  --color-rule-soft:      oklch(var(--lch-carbon-raise));
+  --color-rule-strong:    oklch(var(--lch-steel-soft));
+
+  /* Brushed steel — used for routing-lines, instrument dividers */
+  --color-steel:          oklch(var(--lch-steel));
+  --color-steel-soft:     oklch(var(--lch-steel-soft));
+
+  /* Aged brass — warmth (spend, cost, time) */
+  --color-brass:          oklch(var(--lch-brass));
+  --color-brass-deep:     oklch(var(--lch-brass-deep));
+  --color-brass-soft:     oklch(var(--lch-brass-soft));
+  --color-brass-wash:     color-mix(in oklch, oklch(var(--lch-brass)) 14%, transparent);
+
+  /* Signal cyan — canonical */
   --color-signal:         oklch(var(--lch-signal));
   --color-signal-deep:    oklch(var(--lch-signal-deep));
   --color-signal-soft:    oklch(var(--lch-signal-soft));
-  --color-signal-wash:    color-mix(in oklch, oklch(var(--lch-signal)) 12%, transparent);
-  --color-signal-glow:    oklch(var(--lch-signal-glow) / 35%);
+  --color-signal-ink:     oklch(var(--lch-signal-ink));
+  --color-signal-wash:    color-mix(in oklch, oklch(var(--lch-signal)) 14%, transparent);
+  --color-signal-trace:   color-mix(in oklch, oklch(var(--lch-signal)) 70%, transparent);
+  --color-signal-glow:    oklch(var(--lch-signal-glow) / 40%);
 
+  /* Oxide burgundy — destructive intent + critical failure */
+  --color-burgundy:       oklch(var(--lch-burgundy));
+  --color-burgundy-deep:  oklch(var(--lch-burgundy-deep));
+  --color-burgundy-wash:  color-mix(in oklch, oklch(var(--lch-burgundy)) 16%, transparent);
+
+  /* Status complements (subordinate) */
   --color-positive:       oklch(var(--lch-positive));
   --color-positive-wash:  color-mix(in oklch, oklch(var(--lch-positive)) 14%, transparent);
-  --color-negative:       oklch(var(--lch-negative));
-  --color-negative-wash:  color-mix(in oklch, oklch(var(--lch-negative)) 14%, transparent);
+  --color-negative:       var(--color-burgundy);
+  --color-negative-wash:  var(--color-burgundy-wash);
   --color-waiting:        oklch(var(--lch-waiting));
   --color-waiting-wash:   color-mix(in oklch, oklch(var(--lch-waiting)) 14%, transparent);
   --color-info:           oklch(var(--lch-info));
 
-  /* Back-compat alias for files still reading --color-highlight / --color-link */
-  --color-highlight:      oklch(var(--lch-signal));
-  --color-link:           oklch(var(--lch-signal));
-  --color-card-default:   oklch(var(--lch-signal-soft));
+  /* Shadow base — neutral cool, never blue-tinted */
+  --color-shadow-base:    oklch(var(--lch-carbon-pit));
+
+  /* Back-compat aliases (existing CSS reads these) */
+  --color-highlight:      var(--color-signal);
+  --color-link:           var(--color-signal);
+  --color-card-default:   var(--color-canvas-raise);
   --color-ink-light:      var(--color-ink-soft);
   --color-ink-lighter:    var(--color-ink-mute);
-  --color-selected:       color-mix(in oklch, oklch(var(--lch-signal)) 18%, transparent);
-  --color-selected-dark:  oklch(var(--lch-signal-deep));
+  --color-selected:       color-mix(in oklch, var(--color-signal) 18%, transparent);
+  --color-selected-dark:  var(--color-signal-deep);
 }
 
 /* ----------------------------------------------------------
-   Light theme — paper-warm
+   Light theme — Porcelain
+   Specimen board on a warm hot-pressed sheet.
    ---------------------------------------------------------- */
 :root[data-theme="claude-official-light"],
 :root[data-theme="claude-classic-light"],
@@ -113,53 +176,77 @@
 :root[data-theme="mono-light"] {
   color-scheme: light;
 
-  --color-canvas:         oklch(var(--lch-paper-canvas));
-  --color-canvas-raise:   oklch(var(--lch-paper-raise));
-  --color-canvas-sunken:  oklch(var(--lch-paper-sunken));
-  --color-canvas-deepest: oklch(var(--lch-paper-sunken));
+  --color-canvas:         oklch(var(--lch-porcelain));
+  --color-canvas-raise:   oklch(var(--lch-porcelain-bright));
+  --color-canvas-sunken:  oklch(var(--lch-porcelain-sunken));
+  --color-canvas-deepest: oklch(var(--lch-paper-edge));
+
+  --color-carbon:         oklch(var(--lch-carbon));
+  --color-carbon-deep:    oklch(var(--lch-carbon-deep));
+  --color-carbon-raise:   oklch(var(--lch-carbon-raise));
+  --color-porcelain:      oklch(var(--lch-porcelain));
+  --color-porcelain-edge: oklch(var(--lch-paper-edge));
 
   --color-ink:            oklch(var(--lch-ink-deep));
   --color-ink-soft:       oklch(var(--lch-ink-soft));
   --color-ink-mute:       oklch(var(--lch-ink-mute));
-  --color-ink-inverted:   oklch(var(--lch-paper-raise));
+  --color-ink-inverted:   oklch(var(--lch-porcelain-bright));
 
-  --color-rule:           oklch(var(--lch-paper-rule));
-  --color-rule-soft:      oklch(var(--lch-paper-sunken));
+  --color-rule:           oklch(var(--lch-paper-edge));
+  --color-rule-soft:      oklch(var(--lch-porcelain-sunken));
   --color-rule-strong:    oklch(var(--lch-paper-line));
 
-  --color-signal:         oklch(58% 0.180 50);          /* deeper amber on paper */
-  --color-signal-deep:    oklch(46% 0.190 45);
-  --color-signal-soft:    oklch(82% 0.110 60);
-  --color-signal-wash:    color-mix(in oklch, oklch(70% 0.170 55) 12%, transparent);
-  --color-signal-glow:    oklch(60% 0.180 50 / 28%);
+  --color-steel:          oklch(60% 0.012 245);
+  --color-steel-soft:     oklch(72% 0.010 245);
 
-  --color-positive:       oklch(48% 0.140 150);
-  --color-positive-wash:  color-mix(in oklch, oklch(48% 0.140 150) 10%, transparent);
-  --color-negative:       oklch(50% 0.195 25);
-  --color-negative-wash:  color-mix(in oklch, oklch(50% 0.195 25) 10%, transparent);
-  --color-waiting:        oklch(62% 0.090 75);
-  --color-waiting-wash:   color-mix(in oklch, oklch(62% 0.090 75) 10%, transparent);
-  --color-info:           oklch(48% 0.140 220);
+  --color-brass:          oklch(var(--lch-brass-deep));
+  --color-brass-deep:     oklch(48% 0.075 78);
+  --color-brass-soft:     oklch(86% 0.045 78);
+  --color-brass-wash:     color-mix(in oklch, oklch(var(--lch-brass-deep)) 12%, transparent);
+
+  /* Cyan must darken on paper to keep AA */
+  --color-signal:         oklch(52% 0.170 215);
+  --color-signal-deep:    oklch(40% 0.180 215);
+  --color-signal-soft:    oklch(82% 0.080 215);
+  --color-signal-ink:     oklch(99% 0.005 215);
+  --color-signal-wash:    color-mix(in oklch, oklch(52% 0.170 215) 10%, transparent);
+  --color-signal-trace:   color-mix(in oklch, oklch(52% 0.170 215) 75%, transparent);
+  --color-signal-glow:    oklch(55% 0.180 215 / 28%);
+
+  --color-burgundy:       oklch(46% 0.180 20);
+  --color-burgundy-deep:  oklch(36% 0.200 20);
+  --color-burgundy-wash:  color-mix(in oklch, oklch(46% 0.180 20) 10%, transparent);
+
+  --color-positive:       oklch(46% 0.140 150);
+  --color-positive-wash:  color-mix(in oklch, oklch(46% 0.140 150) 10%, transparent);
+  --color-negative:       var(--color-burgundy);
+  --color-negative-wash:  var(--color-burgundy-wash);
+  --color-waiting:        oklch(58% 0.090 75);
+  --color-waiting-wash:   color-mix(in oklch, oklch(58% 0.090 75) 10%, transparent);
+  --color-info:           oklch(46% 0.140 220);
+
+  --color-shadow-base:    oklch(20% 0.012 245);
 
   --color-highlight:      var(--color-signal);
   --color-link:           var(--color-signal);
-  --color-card-default:   var(--color-signal-soft);
+  --color-card-default:   var(--color-canvas-raise);
   --color-ink-light:      var(--color-ink-soft);
   --color-ink-lighter:    var(--color-ink-mute);
-  --color-selected:       color-mix(in oklch, oklch(70% 0.170 55) 14%, transparent);
+  --color-selected:       color-mix(in oklch, var(--color-signal) 14%, transparent);
   --color-selected-dark:  var(--color-signal-deep);
 }
 
 /* ----------------------------------------------------------
-   Accent variants — kept for the existing user_setting model,
-   but signal amber is the canonical identity. Other accents
-   re-tint the brand-mark / focus / nav indicator only.
+   Accent variants — user setting override.
+   Cyan is canonical (no override needed). Others retuned to be
+   in-family with the new low-chroma material palette: subdued
+   complements, never full-saturation neon.
    ---------------------------------------------------------- */
-:root[data-accent="green"]   { --color-signal: oklch(72% 0.165 150); --color-signal-deep: oklch(58% 0.180 145); --color-signal-glow: oklch(72% 0.180 150 / 35%); --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
-:root[data-accent="red"]     { --color-signal: oklch(70% 0.190  25); --color-signal-deep: oklch(56% 0.205  25); --color-signal-glow: oklch(70% 0.200  25 / 35%); --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
-:root[data-accent="yellow"]  { --color-signal: oklch(86% 0.150  90); --color-signal-deep: oklch(72% 0.170  85); --color-signal-glow: oklch(88% 0.160  90 / 38%); --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
-:root[data-accent="violet"]  { --color-signal: oklch(70% 0.190 300); --color-signal-deep: oklch(56% 0.220 295); --color-signal-glow: oklch(70% 0.200 300 / 35%); --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
-/* indigo (legacy default) keeps the new amber to break with the SaaS-cream lane */
+:root[data-accent="amber"]  { --color-signal: oklch(78% 0.150 70);  --color-signal-deep: oklch(64% 0.175 65);  --color-signal-glow: oklch(80% 0.170 70 / 40%);  --color-signal-ink: oklch(16% 0.018 65);  --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
+:root[data-accent="green"]  { --color-signal: oklch(76% 0.140 152); --color-signal-deep: oklch(60% 0.170 150); --color-signal-glow: oklch(78% 0.160 152 / 38%); --color-signal-ink: oklch(14% 0.020 150); --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
+:root[data-accent="red"]    { --color-signal: oklch(70% 0.185 25);  --color-signal-deep: oklch(54% 0.205 25);  --color-signal-glow: oklch(70% 0.200 25 / 38%);  --color-signal-ink: oklch(99% 0.005 25);  --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
+:root[data-accent="yellow"] { --color-signal: oklch(88% 0.160 95);  --color-signal-deep: oklch(74% 0.180 90);  --color-signal-glow: oklch(88% 0.170 95 / 40%);  --color-signal-ink: oklch(14% 0.020 90);  --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
+:root[data-accent="violet"] { --color-signal: oklch(72% 0.175 300); --color-signal-deep: oklch(58% 0.205 295); --color-signal-glow: oklch(72% 0.190 300 / 38%); --color-signal-ink: oklch(99% 0.005 300); --color-link: var(--color-signal); --color-highlight: var(--color-signal); }
 
 /* ----------------------------------------------------------
    Spacing rhythm
@@ -181,22 +268,31 @@
   --main-width:          92rem;
   --main-width-wide:     110rem;
   --main-width-narrow:   62rem;
+
+  /* Hairline that reads as a brushed metal rule. Used by routing
+     lines and instrument strips so the material reading is
+     consistent. */
+  --hairline:            1px solid var(--color-steel-soft);
+  --hairline-strong:     1px solid var(--color-steel);
+
+  /* Paper-side rules that survive theme changes — needed because
+     porcelain panels appear in both light and dark themes (the
+     light side of the split-edge hero). Defined once, never
+     redefined. */
+  --color-paper-edge:    oklch(91% 0.014 80);
+  --color-paper-line:    oklch(82% 0.014 80);
 }
 
 /* ----------------------------------------------------------
    Type
    ---------------------------------------------------------- */
 :root {
-  /* Font stacks. Geist is the canonical web font, loaded via
-     <link rel="stylesheet"> in application.html.erb. */
   --font-sans:    "Geist", "Söhne", "Inter Display", "Inter", -apple-system,
                   BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono:    "Geist Mono", "Berkeley Mono", "JetBrains Mono",
                   "Commit Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --font-display: var(--font-sans);
 
-  /* Fixed scale — power-app, not fluid marketing copy.
-     Ratio ~1.22 between adjacent steps. */
   --text-micro:   0.70rem;
   --text-xs:      0.78rem;
   --text-sm:      0.875rem;
@@ -208,7 +304,6 @@
   --text-3xl:     2.55rem;
   --text-4xl:     3.4rem;
 
-  /* Back-compat aliases */
   --text-xx-small: var(--text-micro);
   --text-x-small:  var(--text-xs);
   --text-small:    var(--text-sm);
@@ -247,16 +342,20 @@
 
 /* ----------------------------------------------------------
    Focus + radii
+   ----------------------------------------------------------
+   Specimen-console radii: hard corners by default. Component
+   modifiers can opt back into softer geometry; the system says
+   no by default.
    ---------------------------------------------------------- */
 :root {
   --focus-ring-color:  var(--color-signal);
   --focus-ring-offset: 2px;
   --focus-ring-size:   2px;
 
-  --radius-sm:  0.25rem;
-  --radius:     0.5rem;
-  --radius-md:  0.75rem;
-  --radius-lg:  1rem;
+  --radius-sm:  2px;
+  --radius:     3px;
+  --radius-md:  4px;
+  --radius-lg:  6px;
   --radius-pill: 99rem;
 }
 
@@ -277,41 +376,48 @@
   --duration-base:     280ms;
   --duration-slow:     420ms;
   --duration-pulse:    600ms;
+  /* Atmospheric reveal — splash/hero only */
+  --duration-reveal:   720ms;
 }
 
 /* ----------------------------------------------------------
-   Shadows — graphite gets crisper rings, paper gets soft bloom
+   Shadows — keyed to shadow-base so they re-tint per theme.
+   Carbon room gets a deeper sink; Porcelain gets a graphite lift.
    ---------------------------------------------------------- */
 :root {
   --shadow-rule:
-    inset 0 0 0 1px oklch(var(--lch-graphite-line) / 60%);
+    inset 0 0 0 1px color-mix(in oklch, var(--color-steel) 50%, transparent);
   --shadow-pop:
-    0 1px 1px oklch(var(--lch-graphite-deeper) / 40%),
-    0 4px 12px oklch(var(--lch-graphite-deeper) / 30%),
-    0 16px 32px oklch(var(--lch-graphite-deeper) / 25%);
+    0 1px 1px color-mix(in oklch, var(--color-shadow-base) 45%, transparent),
+    0 4px 12px color-mix(in oklch, var(--color-shadow-base) 35%, transparent),
+    0 16px 32px color-mix(in oklch, var(--color-shadow-base) 28%, transparent);
   --shadow-hud:
-    0 4px 8px oklch(var(--lch-graphite-deeper) / 35%),
-    0 16px 36px oklch(var(--lch-graphite-deeper) / 45%),
-    0 32px 80px oklch(var(--lch-graphite-deeper) / 30%);
+    0 4px 8px  color-mix(in oklch, var(--color-shadow-base) 40%, transparent),
+    0 16px 36px color-mix(in oklch, var(--color-shadow-base) 50%, transparent),
+    0 32px 80px color-mix(in oklch, var(--color-shadow-base) 35%, transparent);
   --shadow-glow:
     0 0 0 1px var(--color-signal),
     0 0 16px var(--color-signal-glow);
+  /* Etched — what makes a panel feel like a milled plate */
+  --shadow-etched:
+    inset 0 1px 0 color-mix(in oklch, var(--color-steel) 18%, transparent),
+    inset 0 -1px 0 color-mix(in oklch, var(--color-shadow-base) 60%, transparent);
 }
 
 :root[data-theme*="-light"] {
   --shadow-rule:
-    inset 0 0 0 1px oklch(var(--lch-paper-line) / 70%);
+    inset 0 0 0 1px color-mix(in oklch, var(--color-steel-soft) 65%, transparent);
   --shadow-pop:
-    0 1px 1px oklch(20% 0.01 60 / 8%),
-    0 4px 12px oklch(20% 0.01 60 / 10%),
-    0 16px 32px oklch(20% 0.01 60 / 10%);
+    0 1px 1px color-mix(in oklch, var(--color-shadow-base) 8%, transparent),
+    0 4px 12px color-mix(in oklch, var(--color-shadow-base) 10%, transparent),
+    0 16px 32px color-mix(in oklch, var(--color-shadow-base) 12%, transparent);
   --shadow-hud:
-    0 4px 12px oklch(20% 0.01 60 / 10%),
-    0 16px 36px oklch(20% 0.01 60 / 14%),
-    0 32px 80px oklch(20% 0.01 60 / 10%);
-  --shadow-glow:
-    0 0 0 1px var(--color-signal),
-    0 0 16px var(--color-signal-glow);
+    0 4px 12px color-mix(in oklch, var(--color-shadow-base) 10%, transparent),
+    0 16px 36px color-mix(in oklch, var(--color-shadow-base) 14%, transparent),
+    0 32px 80px color-mix(in oklch, var(--color-shadow-base) 10%, transparent);
+  --shadow-etched:
+    inset 0 1px 0 color-mix(in oklch, var(--color-porcelain-edge) 80%, transparent),
+    inset 0 -1px 0 color-mix(in oklch, var(--color-shadow-base) 14%, transparent);
 }
 
 /* ----------------------------------------------------------
@@ -324,5 +430,6 @@
     --duration-base:    0.01ms;
     --duration-slow:    0.01ms;
     --duration-pulse:   0.01ms;
+    --duration-reveal:  0.01ms;
   }
 }

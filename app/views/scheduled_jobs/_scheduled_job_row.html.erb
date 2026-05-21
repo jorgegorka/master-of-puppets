@@ -1,6 +1,32 @@
-<li id="<%= dom_id(job) %>" class="card">
-  <%= link_to job.name, job %>
-  <span class="txt-subtle"><%= job.cron %></span>
-  <span class="txt-subtle">next: <%= job.next_run_at&.iso8601 %></span>
-  <% if job.paused? %><span class="badge">paused</span><% end %>
+<%
+  index ||= nil
+  last_run = job.runs.recent.first
+%>
+<li id="<%= dom_id(job) %>" class="atelier-manifest__row">
+  <% if index %>
+    <span class="index-mark"><%= sprintf("%02d", index) %></span>
+  <% end %>
+  <span class="routing-id<%= " routing-id--live" if last_run&.running? %>">
+    J-<%= sprintf("%04d", job.id) %>
+  </span>
+  <%= link_to job.name, job, class: "atelier-manifest__primary" %>
+  <code class="mono-cell"><%= job.cron %></code>
+  <% if job.next_run_at.present? %>
+    <time class="atelier-manifest__cell--time"
+          datetime="<%= job.next_run_at.iso8601 %>"
+          title="<%= job.next_run_at.iso8601 %>">
+      <span class="atelier-manifest__cell-label">next</span><%= time_ago_in_words(job.next_run_at) %>
+    </time>
+  <% else %>
+    <span class="atelier-manifest__cell atelier-manifest__cell--mute">
+      <span class="atelier-manifest__cell-label">next</span>—
+    </span>
+  <% end %>
+  <% if job.paused? %>
+    <span class="badge badge--ghost">paused</span>
+  <% elsif last_run %>
+    <span class="badge badge--<%= last_run.status %>"><%= last_run.status %></span>
+  <% else %>
+    <span class="badge">idle</span>
+  <% end %>
 </li>
