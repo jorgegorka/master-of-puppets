@@ -8,17 +8,34 @@ It is single-user by default (the first account to register becomes the bootstra
 
 ## What it does
 
-- **Chat** — multi-turn LLM conversations with streaming, internal tool use, MCP tool use, and per-user skill packs that inject SKILL.md content + tools into the conversation.
-- **Scheduled Jobs** — cron-scheduled prompts that hit the LLM on a recurring schedule and record a `JobRun` per execution.
-- **Swarm** — give the system a goal; it decomposes the goal into `SwarmAssignment`s and dispatches each to an `AgentProfile` running in its own tmux worker. Auto-mode advances the mission on a recurring orchestrator tick; manual-mode lets you advance step by step.
-- **Skills** — Markdown `SKILL.md` files on disk, indexed in SQLite FTS, installable and enableable per user. Skills can declare LLM tools that get merged into the chat tool list when enabled.
-- **Memory** — Markdown notes under `${MOP_HOME}/memory/`, indexed in FTS, hot-reloaded when the files change on disk.
-- **Terminals** — tmux-backed PTY sessions piped to ActionCable for live in-browser interaction.
-- **MCP servers** — outbound HTTP MCP tool calls, configured per user.
-- **OpenAI-compatible API** — `/v1/*` endpoints for using MoP as a drop-in chat backend from third-party clients.
-- **Dashboard + Command Palette** — keyboard-first operations console with `⌘K`, live status pulses, run rollups, and recent activity.
+- **Chat** — multi-turn LLM conversations with streaming responses, internal tools, MCP tools, and per-user skill packs that inject SKILL.md content + tools into the prompt. Fork from any assistant message; export the conversation to Markdown or JSON.
+- **Scheduled Jobs** — cron prompts that run on the LLM on a recurring schedule. Each execution records a `JobRun` with cost, latency, and output, so a scheduled prompt is a first-class artifact reviewable later from the dashboard.
+- **Swarm** — give the system a goal; it decomposes the goal into `SwarmAssignment`s and dispatches each to an `AgentProfile` running in its own tmux worker. A live kanban tracks progress. Auto-mode advances the mission on a recurring orchestrator tick; manual-mode advances on a keystroke.
+- **Skills** — Markdown `SKILL.md` files on disk, indexed in SQLite FTS, installable and enableable per user. A skill can declare LLM tools that get merged into the chat tool list when enabled.
+- **Memory** — Markdown notes under `${MOP_HOME}/memory/`, FTS-indexed, hot-reloaded the instant a file changes on disk. The `MEMORY.md` index is always loaded into context.
+- **Terminals** — tmux-backed PTY sessions piped to ActionCable for live in-browser interaction. Sessions persist across reloads; an admin-only `run_shell` tool lets chat drive bounded commands.
+- **MCP servers** — outbound HTTP MCP tool calls, configured per user. Connect external systems (issue trackers, search, internal APIs) and their tools become available in every chat and swarm assignment.
+- **OpenAI-compatible API** — `/v1/chat/completions` and `/v1/responses` endpoints for using MoP as a drop-in backend from any OpenAI-SDK client. Per-user bearer tokens, throttling, and usage tracking apply.
+- **Dashboard + Command Palette** — keyboard-first operations console with `⌘K`, live status pulses, run rollups, and recent activity at a glance.
 
-The product surface and design intent are described in [`PRODUCT.md`](PRODUCT.md). For developer guidance and code conventions, see [`CLAUDE.md`](CLAUDE.md).
+### Example workflows
+
+- **Morning digest, automatic.** A scheduled job runs at 09:00 every weekday, calls a `git log` tool and a Linear MCP tool, and summarizes both into a short report. Open the dashboard, read the latest run, drill into the `JobRun` for cost and latency.
+- **Decompose, dispatch, intervene.** Open `/swarm/missions/new` and type a goal ("Audit the auth module and draft a migration plan"). MoP decomposes it into assignments, dispatches each to an agent profile running in tmux, and shows them progressing on a kanban. Pause, edit, or take over any card without leaving the page.
+- **Drop-in OpenAI replacement.** Point any OpenAI-SDK client at `https://your-mop-host/v1` with a MoP API token. Requests route through your configured Anthropic / OpenAI / Ollama backend with your skills and tools active, and every call lands in your usage ledger.
+- **A skill that ships in seconds.** Write a `SKILL.md` under `${MOP_HOME}/skills/my-skill/` and save it. The watcher reindexes within a second; the skill appears in the install list, and once enabled, its tools are live on the next chat turn — no rebuild, no restart.
+- **Long-running terminal at hand.** Open a terminal in the browser, attach to a persistent tmux session running on the server, and keep it alive across tabs and reloads.
+
+### Why Master of Puppets
+
+- **Self-hosted, with the workspace on disk.** Skills, memory, profiles, and artifacts live as plain files under `${MOP_HOME}`. Edit them in any editor; version them in any repo. No vendor account on the agent layer.
+- **Auditable.** Every action emits an `Event`; every LLM call records tokens and cost. Nothing happens off the books.
+- **One process, one sidecar.** No Redis, no Node bundler, no microservices. `bin/dev` runs the whole stack on a laptop; Kamal ships the same three roles in production.
+- **Multi-tenant from the model layer up.** Bootstrap as a single user today; add users tomorrow without a rewrite. `Current.user` scoping is automatic.
+- **Provider-agnostic.** Anthropic, OpenAI, and Ollama sit behind one adapter interface. Switch the model on a chat without touching the prompt.
+- **Keyboard-first.** `⌘K` reaches every surface; hover-only functionality is treated as a bug.
+
+The product surface is described in [`PRODUCT.md`](PRODUCT.md) and the visual design direction in [`DESIGN.md`](DESIGN.md). For developer guidance and code conventions, see [`CLAUDE.md`](CLAUDE.md).
 
 ## Architecture at a glance
 
