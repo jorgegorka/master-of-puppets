@@ -56,6 +56,11 @@ module Message::Streamable
       update!(status: :failed, error_message: e.message)
       track_event :failed, error_class: e.class.name, error_message: e.message
     end
+    # Without this broadcast the JS chat controller never learns the turn
+    # failed: status flips to :failed in the DB but the rendered message
+    # still has .message--streaming and a "Streaming…" status node, so the
+    # UI appears to hang forever until reload.
+    broadcast_event(type: :error, message_id: id, message: e.message)
     raise
   end
 

@@ -12,7 +12,7 @@ class ChatSessionsController < ApplicationController
     @chat_session = Current.user.chat_sessions.build(
       title:    "New chat",
       model:    default_model,
-      provider: "anthropic"
+      provider: "claude-cli"
     )
   end
 
@@ -36,6 +36,6 @@ class ChatSessionsController < ApplicationController
     end
 
     def default_model
-      ENV.fetch("MOP_DEFAULT_MODEL") { Llm::Pricing.models_for("anthropic").first }
+      ENV.fetch("MOP_DEFAULT_MODEL") { Llm::Pricing.models_for("claude-cli").first }
     end
 end

@@ -30,7 +30,7 @@
         <span><%= @swarm_mission.mode.upcase %> mode</span>
         <span aria-hidden="true">·</span>
         <time datetime="<%= @swarm_mission.created_at.iso8601 %>" title="<%= @swarm_mission.created_at.iso8601 %>">
-          <%= @swarm_mission.created_at.strftime("%b %d · %H:%M") %>
+          <%= @swarm_mission.created_at.strftime("%d %b · %H:%M") %>
         </time>
       </span>
     </div>

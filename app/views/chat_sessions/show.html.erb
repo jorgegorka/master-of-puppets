@@ -79,14 +79,16 @@
 
   <%= form_with url: chat_session_messages_path(@chat_session),
                 local: false,
-                class: "chat-composer" do |f| %>
+                class: "chat-composer",
+                data: { action: "turbo:submit-end->chat#resetComposer" } do |f| %>
     <div class="chat-composer__rule" aria-hidden="true"></div>
     <div class="chat-composer__frame">
       <%= f.text_area :content,
                       rows: 3,
                       required: true,
                       placeholder: "Type a message…",
-                      class: "chat-composer__input" %>
+                      class: "chat-composer__input",
+                      data: { action: "keydown->chat#submitOnCmdEnter" } %>
       <%= f.submit "Send", class: "chat-composer__send" %>
     </div>
     <div class="chat-composer__meta">

@@ -113,6 +113,71 @@ module Llm
       end
     end
 
+    # Claude CLI 2.1.x emits the assistant turn as a single `assistant` frame
+    # carrying the full Anthropic-style message instead of per-token
+    # `stream_event` frames. Without this branch the adapter silently dropped
+    # the response and Message ended up :completed with content_blocks: [].
+    test "assistant frame is translated into content_block + text_delta events" do
+      ndjson = [
+        { type: "system", subtype: "init", session_id: "sess_xyz", model: "sonnet" },
+        { type: "assistant", message: {
+            id: "msg_1", model: "claude-sonnet-4-6",
+            content: [ { type: "text", text: "Hey there, Jorge!" } ],
+            usage: { input_tokens: 2, output_tokens: 8 }
+        } },
+        { type: "result", subtype: "success", session_id: "sess_xyz",
+          result: "Hey there, Jorge!",
+          usage: { input_tokens: 2, output_tokens: 8,
+                   cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }
+      ].map(&:to_json).join("\n") + "\n"
+
+      events = []
+      usage  = nil
+      stub_popen3(ndjson) do
+        usage = @adapter.stream(
+          messages: [ { role: "user", content: [ { "type" => "text", "text" => "Hi" } ] } ],
+          tools: [], model: "sonnet",
+          session_context: { chat_session_id: 99, cli_session_id: nil,
+                             on_session_id: ->(_) {} }
+        ) { |e| events << e }
+      end
+
+      types = events.map { |e| e[:type] }
+      assert_includes types, :content_block_start
+      assert_includes types, :text_delta
+      assert_includes types, :content_block_stop
+      assert_includes types, :message_stop
+      assert events.any? { |e| e[:type] == :text_delta && e[:text] == "Hey there, Jorge!" },
+             "expected the assistant text to be emitted as a text_delta in #{events.inspect}"
+      assert_equal 2, usage[:prompt_tokens]
+      assert_equal 8, usage[:completion_tokens]
+    end
+
+    # Defensive fallback: if a future CLI build ships only `result` (no
+    # assistant or stream_event frames) the adapter must still surface the
+    # text rather than commit an empty completed message.
+    test "result-only stream synthesizes a text block from result.result" do
+      ndjson = [
+        { type: "system", subtype: "init", session_id: "sess_solo", model: "sonnet" },
+        { type: "result", subtype: "success", session_id: "sess_solo",
+          result: "Fallback text",
+          usage: { input_tokens: 1, output_tokens: 2 } }
+      ].map(&:to_json).join("\n") + "\n"
+
+      events = []
+      stub_popen3(ndjson) do
+        @adapter.stream(
+          messages: [ { role: "user", content: [ { "type" => "text", "text" => "hi" } ] } ],
+          tools: [], model: "sonnet",
+          session_context: { chat_session_id: 100, cli_session_id: nil,
+                             on_session_id: ->(_) {} }
+        ) { |e| events << e }
+      end
+
+      assert events.any? { |e| e[:type] == :text_delta && e[:text] == "Fallback text" },
+             "expected a synthesized text_delta when no content blocks streamed"
+    end
+
     test "blank prompt raises before invoking the CLI" do
       popen3_invoked = false
       fake = ->(*_args, **_opts, &_block) { popen3_invoked = true }

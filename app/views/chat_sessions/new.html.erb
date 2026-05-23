@@ -16,9 +16,9 @@
     </div>
     <div class="chat-form__field">
       <%= f.label :model, "Model", class: "chat-form__label" %>
-      <%= f.select :model, Llm::Pricing.models_for("anthropic") %>
+      <%= f.select :model, Llm::Pricing.models_for("claude-cli") %>
     </div>
-    <%= f.hidden_field :provider, value: "anthropic" %>
+    <%= f.hidden_field :provider, value: "claude-cli" %>
     <div class="chat-form__actions">
       <%= f.submit "Create", class: "btn btn--primary btn--mono" %>
       <%= link_to "Cancel", chat_sessions_path, class: "btn btn--ghost btn--mono btn--sm" %>

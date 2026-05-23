@@ -148,6 +148,8 @@ module Llm
           @finish_reason   = nil
           @final_subtype   = nil
           @result_text     = nil
+          @next_index      = 0
+          @blocks_emitted  = false
         end
 
         def feed(line)
@@ -177,9 +179,24 @@ module Llm
               handle_system(event)
             when "stream_event"
               handle_stream_event(event["event"] || {})
+            when "assistant"
+              handle_assistant(event)
             when "result"
               handle_result(event)
             end
+          end
+
+          # Claude CLI 2.1.x emits the assistant turn as a single `assistant`
+          # frame carrying the full Anthropic-style message (content blocks +
+          # usage), rather than the per-token `stream_event` frames the older
+          # adapter expected. We translate each content block into the same
+          # adapter event sequence (content_block_start / text_delta /
+          # content_block_stop) that the SDK adapters emit so apply_stream_event!
+          # and the JS chat controller stay completely format-agnostic.
+          def handle_assistant(event)
+            msg = event["message"] || {}
+            Array(msg["content"]).each { |b| emit_block(b) }
+            @usage ||= msg["usage"]
           end
 
           def handle_system(event)
@@ -212,6 +229,7 @@ module Llm
               idx   = inner["index"].to_i
               block = (inner["content_block"] || {}).deep_dup
               @open_indices |= [ idx ]
+              @blocks_emitted = true
               emit(type: :content_block_start, index: idx, block: block)
             when "content_block_delta"
               handle_delta(inner)
@@ -243,7 +261,7 @@ module Llm
 
           def handle_result(event)
             @final_subtype = event["subtype"]
-            @usage         = event["usage"] || {}
+            @usage         = event["usage"] || @usage || {}
             @result_text   = event["result"]
 
             # If the CLI hit an error subtype, surface it — Streamable's rescue
@@ -257,7 +275,56 @@ module Llm
             @open_indices.each { |idx| emit(type: :content_block_stop, index: idx) }
             @open_indices.clear
 
+            # Fallback for CLI builds that ship neither stream_event nor an
+            # assistant frame (or a malformed stream that swallowed them):
+            # synthesize a text block from the result string so the assistant
+            # message isn't silently empty.
+            if !@blocks_emitted && @result_text.to_s.present?
+              idx = next_index
+              emit(type: :content_block_start, index: idx, block: { type: "text", text: "" })
+              emit(type: :text_delta, index: idx, text: @result_text.to_s)
+              emit(type: :content_block_stop, index: idx)
+              @blocks_emitted = true
+            end
+
             emit(type: :message_stop, finish_reason: nil) if @message_started
+          end
+
+          # Translates a single Anthropic-style content block from an
+          # `assistant` frame into the adapter's normalized event sequence.
+          # tool_use blocks arrive complete (the CLI already executed the tool
+          # in-process), so we emit start+stop with the full block — no
+          # input_partial accumulation. Streamable#finalize_block! is a no-op
+          # when input_partial is absent (and cli_managed? blocks ToolCall
+          # creation either way), so no Ruby-side tool loop kicks in.
+          def emit_block(block)
+            return unless block.is_a?(Hash)
+
+            case block["type"]
+            when "text"
+              idx = next_index
+              emit(type: :content_block_start, index: idx, block: { type: "text", text: "" })
+              emit(type: :text_delta, index: idx, text: block["text"].to_s)
+              emit(type: :content_block_stop, index: idx)
+              @blocks_emitted = true
+            when "thinking"
+              idx = next_index
+              emit(type: :content_block_start, index: idx, block: { type: "thinking", thinking: "" })
+              emit(type: :thinking_delta, index: idx, thinking: block["thinking"].to_s)
+              emit(type: :content_block_stop, index: idx)
+              @blocks_emitted = true
+            when "tool_use"
+              idx = next_index
+              emit(type: :content_block_start, index: idx, block: block)
+              emit(type: :content_block_stop, index: idx)
+              @blocks_emitted = true
+            end
+          end
+
+          def next_index
+            i = @next_index
+            @next_index += 1
+            i
           end
 
           def emit(event)

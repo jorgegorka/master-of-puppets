@@ -5,87 +5,78 @@
 <section class="dashboard">
   <% if @dashboard.empty? %>
 
-    <section class="specimen-hero specimen-hero--empty split-edge">
-      <div class="split-edge__carbon specimen-hero__carbon">
-        <span class="signal-lamp specimen-hero__lamp signal-lamp--carbon">
-          <span class="signal-lamp__dot"></span>
-          <span>Standby</span>
-        </span>
-        <h1 class="specimen-hero__title">
-          <span class="specimen-hero__title-line">Mission</span>
-          <span class="specimen-hero__title-line specimen-hero__title-line--accent">Control</span>
-        </h1>
-        <p class="specimen-hero__caption">
-          <%= Current.user.email.split("@").first.capitalize %>'s console &nbsp;·&nbsp; <%= Time.current.strftime("%a %b %d") %>
-        </p>
-      </div>
-      <div class="split-edge__seam"></div>
-      <div class="split-edge__porcelain specimen-hero__porcelain">
-        <span class="specimen-sheet__stamp">Workspace</span>
-        <h2 class="specimen-hero__empty-title">No agents armed.</h2>
-        <p class="specimen-hero__empty-body">
-          Press <kbd>⌘</kbd><kbd>K</kbd> and type <span class="font-mono">new mission</span> to dispatch one,
-          or <%= link_to "create an agent profile", agent_profiles_path %>.
-        </p>
-      </div>
+    <section class="specimen-hero specimen-hero--empty">
+      <span class="signal-lamp specimen-hero__lamp signal-lamp--carbon">
+        <span class="signal-lamp__dot"></span>
+        <span>Standby</span>
+      </span>
+      <h1 class="specimen-hero__title">
+        <span class="specimen-hero__title-line">Mission</span>
+        <span class="specimen-hero__title-line specimen-hero__title-line--accent">Control</span>
+      </h1>
+      <p class="specimen-hero__caption">
+        <%= Current.user.email.split("@").first.capitalize %>'s console &nbsp;·&nbsp; <%= Time.current.strftime("%a %d %b") %>
+      </p>
+      <p class="specimen-hero__empty-body">
+        No agents armed. Press <kbd>⌘</kbd><kbd>K</kbd> and type <span class="font-mono">new mission</span> to dispatch one,
+        or <%= link_to "create an agent profile", agent_profiles_path %>.
+      </p>
     </section>
 
   <% else %>
 
     <%# ========== HERO ========== %>
-    <section class="specimen-hero split-edge">
-      <div class="split-edge__carbon specimen-hero__carbon">
-        <span class="signal-lamp specimen-hero__lamp signal-lamp--carbon">
-          <span class="signal-lamp__dot"></span>
-          <span>Console online</span>
-        </span>
+    <section class="specimen-hero">
+      <span class="signal-lamp specimen-hero__lamp signal-lamp--carbon">
+        <span class="signal-lamp__dot"></span>
+        <span>Console online</span>
+      </span>
 
-        <h1 class="specimen-hero__title">
-          <span class="specimen-hero__title-line">Mission</span>
-          <span class="specimen-hero__title-line specimen-hero__title-line--accent">Control</span>
-        </h1>
-        <p class="specimen-hero__caption">
-          <%= Current.user.email.split("@").first.capitalize %>'s console &nbsp;·&nbsp; <%= Time.current.strftime("%a %b %d") %>
-        </p>
+      <h1 class="specimen-hero__title">
+        <span class="specimen-hero__title-line">Mission</span>
+        <span class="specimen-hero__title-line specimen-hero__title-line--accent">Control</span>
+      </h1>
+      <p class="specimen-hero__caption">
+        <%= Current.user.email.split("@").first.capitalize %>'s console &nbsp;·&nbsp; <%= Time.current.strftime("%a %d %b") %>
+      </p>
 
-        <dl class="instrument-strip specimen-hero__instruments">
-          <div class="instrument-strip__cell">
-            <dt>Agents</dt>
-            <dd>
-              <%= @dashboard.online_agent_count %>
-              <span class="instrument-strip__suffix">/ <%= @dashboard.total_agent_count %></span>
-            </dd>
-          </div>
-          <div class="instrument-strip__cell instrument-strip__cell--signal">
-            <dt>Live</dt>
-            <dd>
-              <%= @dashboard.live_assignments.size %>
-              <span class="instrument-strip__suffix">work</span>
-            </dd>
-          </div>
-          <div class="instrument-strip__cell">
-            <dt>Missions</dt>
-            <dd><%= @dashboard.active_missions.size %></dd>
-          </div>
-        </dl>
-      </div>
+      <dl class="instrument-strip specimen-hero__instruments">
+        <div class="instrument-strip__cell">
+          <dt>Agents</dt>
+          <dd>
+            <%= @dashboard.online_agent_count %>
+            <span class="instrument-strip__suffix">/ <%= @dashboard.total_agent_count %></span>
+          </dd>
+        </div>
+        <div class="instrument-strip__cell instrument-strip__cell--signal">
+          <dt>Live</dt>
+          <dd>
+            <%= @dashboard.live_assignments.size %>
+            <span class="instrument-strip__suffix">work</span>
+          </dd>
+        </div>
+        <div class="instrument-strip__cell">
+          <dt>Missions</dt>
+          <dd><%= @dashboard.active_missions.size %></dd>
+        </div>
+      </dl>
+    </section>
 
-      <div class="split-edge__seam"></div>
+    <%# ========== BANDS ========== %>
+    <div class="dashboard__bands">
 
-      <div class="split-edge__porcelain specimen-hero__porcelain">
-        <header class="specimen-sheet__head">
-          <span class="specimen-sheet__stamp">In Flight</span>
-          <span class="specimen-sheet__meta">
-            <%= pluralize(@dashboard.live_assignments.size, "assignment") %>
-          </span>
-        </header>
-
-        <% if @dashboard.live_assignments.empty? %>
-          <p class="specimen-sheet__empty">
-            Workspace quiet. Press <kbd>⌘</kbd><kbd>K</kbd> to dispatch a mission.
-          </p>
-        <% else %>
-          <ol class="atelier-manifest atelier-manifest--printed">
+      <% if @dashboard.live_assignments.any? %>
+        <section class="dashboard__band">
+          <header class="dashboard__band-head">
+            <h2 class="dashboard__band-title">
+              <span class="dashboard__band-eyebrow">01 ·</span>
+              In Flight
+            </h2>
+            <span class="dashboard__band-meta">
+              <%= pluralize(@dashboard.live_assignments.size, "assignment") %>
+            </span>
+          </header>
+          <ol class="atelier-manifest atelier-manifest--inflight">
             <% @dashboard.live_assignments.each_with_index do |assignment, idx| %>
               <li class="atelier-manifest__row">
                 <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
@@ -103,13 +94,8 @@
               </li>
             <% end %>
           </ol>
-          <div class="routing-line routing-line--traced specimen-sheet__circuit" aria-hidden="true"></div>
-        <% end %>
-      </div>
-    </section>
-
-    <%# ========== BANDS ========== %>
-    <div class="dashboard__bands">
+        </section>
+      <% end %>
 
       <% if @dashboard.agents.any? %>
         <section class="dashboard__band">
@@ -190,7 +176,7 @@
                   <ol class="incident-list__items">
                     <% @dashboard.incidents.each do |ev| %>
                       <li class="incident-list__row">
-                        <time class="font-mono nums txt-mute"><%= ev.occurred_at.strftime("%m-%d %H:%M") %></time>
+                        <time class="font-mono nums txt-mute"><%= ev.occurred_at.strftime("%d-%m %H:%M") %></time>
                         <code class="incident-list__action"><%= ev.action %></code>
                       </li>
                     <% end %>

@@ -2,11 +2,10 @@
   /* ============================================================
      Dashboard — the specimen console.
 
-     Three strata:
-       1. Specimen hero (split-edge carbon/porcelain)
-       2. Workspace bands (agent roster, activity, trends, system)
-       3. Legacy lists (live-list, agent-list, activity-log, etc.)
-          retuned to the new token system.
+     Two strata:
+       1. Specimen hero (single carbon block, title + instruments)
+       2. Workspace bands (in flight, agent roster, activity,
+          trends, system) — uniform vertical rhythm under the hero.
      ============================================================ */
   .dashboard {
     display:        flex;
@@ -15,28 +14,43 @@
   }
 
   /* ============================================================
-     1. Specimen hero
+     1. Specimen hero — full-bleed carbon block. Sizes to its own
+        content so the page never carries empty cream space.
      ============================================================ */
   .specimen-hero {
-    /* The split-edge composition extends to the page gutter — full
-       material reading top to side. Min-height keeps the carbon
-       and porcelain panels feeling like physical surfaces, not
-       text boxes. */
-    min-block-size:    clamp(20rem, 38vh, 28rem);
-    grid-template-columns: 1.05fr 1px 1fr;
-    /* Override split-edge default vertical paddings via stronger
-       specificity; the hero needs more breathing room. */
-    border-block-end:  0;
-  }
-
-  /* ---- Carbon side ---- */
-  .specimen-hero__carbon {
     display:           flex;
     flex-direction:    column;
     justify-content:   space-between;
     gap:               clamp(1.5rem, 4vh, 3rem);
     padding-block:     clamp(2rem, 5vw, 3.5rem) clamp(1.5rem, 3vw, 2rem);
     padding-inline:    clamp(1.5rem, 4vw, 3rem);
+    background:        var(--color-carbon);
+    color:             oklch(94% 0.006 245);
+    border-block:      var(--hairline);
+    position:          relative;
+    isolation:         isolate;
+    overflow:          hidden;
+  }
+
+  /* Carbon-side coordinate marks — etched along the bottom edge
+     like an instrument scale. Cosmetic, but reinforces the
+     "machined plate" reading. Carried over from the old
+     split-edge composition. */
+  .specimen-hero::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    block-size: 8px;
+    background-image: repeating-linear-gradient(
+      to right,
+      transparent 0,
+      transparent calc(2ch - 1px),
+      color-mix(in oklch, var(--color-steel-soft) 50%, transparent) calc(2ch - 1px),
+      color-mix(in oklch, var(--color-steel-soft) 50%, transparent) 2ch
+    );
+    mask-image: linear-gradient(to bottom, transparent 0%, black 100%);
+    pointer-events: none;
   }
 
   .specimen-hero__lamp {
@@ -108,179 +122,40 @@
     color: oklch(56% 0.012 245);
   }
 
-  /* ---- Porcelain side ---- */
-  /* The porcelain panel is ALWAYS porcelain — it's the light half
-     of the split-edge composition regardless of which theme owns
-     the rest of the app. Token overrides here force the panel to
-     read with paper-side ink, paper-side rules, and the deeper
-     cyan that holds AA on porcelain. */
-  .specimen-hero__porcelain {
-    --color-ink:           oklch(20% 0.014 245);
-    --color-ink-soft:      oklch(38% 0.012 245);
-    --color-ink-mute:      oklch(52% 0.012 245);
-    --color-rule:          var(--color-paper-edge);
-    --color-rule-soft:     oklch(93% 0.012 80);
-    --color-rule-strong:   var(--color-paper-line);
-    --color-canvas:        var(--color-porcelain);
-    --color-canvas-raise:  oklch(99% 0.006 80);
-    --color-canvas-sunken: oklch(93% 0.012 80);
-    --color-signal:        oklch(52% 0.170 215);
-    --color-signal-deep:   oklch(40% 0.180 215);
-    --color-signal-soft:   oklch(82% 0.080 215);
-    --color-signal-wash:   color-mix(in oklch, oklch(52% 0.170 215) 12%, transparent);
-    --color-signal-trace:  color-mix(in oklch, oklch(52% 0.170 215) 70%, transparent);
-    --color-signal-glow:   oklch(55% 0.180 215 / 35%);
-    --color-steel:         oklch(60% 0.012 245);
-    --color-steel-soft:    oklch(74% 0.010 245);
-    --color-positive:      oklch(46% 0.140 150);
-    --color-positive-wash: color-mix(in oklch, oklch(46% 0.140 150) 10%, transparent);
-    --color-burgundy:      oklch(46% 0.180 20);
-    --color-burgundy-wash: color-mix(in oklch, oklch(46% 0.180 20) 10%, transparent);
-    --color-negative:      var(--color-burgundy);
-    --color-negative-wash: var(--color-burgundy-wash);
-    --color-waiting:       oklch(58% 0.090 75);
-    --color-waiting-wash:  color-mix(in oklch, oklch(58% 0.090 75) 10%, transparent);
-    --hairline:            1px solid var(--color-steel-soft);
-
-    display:           flex;
-    flex-direction:    column;
-    gap:               1.1rem;
-    padding-block:     clamp(2rem, 5vw, 3.5rem) clamp(1.5rem, 3vw, 2rem);
-    padding-inline:    clamp(1.5rem, 4vw, 3rem);
-    color:             var(--color-ink);
-    position:          relative;
-    overflow:          hidden;
+  /* ---- In Flight manifest ----
+     Six columns: index · routing-id · task title · state badge ·
+     agent name · last-touch time. The title cell is the only
+     flexible one; everything else sizes to content. */
+  .atelier-manifest--inflight {
+    --manifest-columns: auto auto 1fr auto auto auto;
   }
 
-  /* Faint coordinate grid etched into the porcelain — gives the
-     panel that "machined plate" reading. Very subtle: only shows
-     on close inspection. */
-  .specimen-hero__porcelain::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image:
-      repeating-linear-gradient(
-        to right,
-        transparent 0,
-        transparent 39px,
-        color-mix(in oklch, var(--color-paper-edge, var(--color-porcelain-edge)) 100%, transparent) 39px,
-        color-mix(in oklch, var(--color-paper-edge, var(--color-porcelain-edge)) 100%, transparent) 40px
-      ),
-      repeating-linear-gradient(
-        to bottom,
-        transparent 0,
-        transparent 39px,
-        color-mix(in oklch, var(--color-paper-edge, var(--color-porcelain-edge)) 100%, transparent) 39px,
-        color-mix(in oklch, var(--color-paper-edge, var(--color-porcelain-edge)) 100%, transparent) 40px
-      );
-    opacity: 0.35;
-    pointer-events: none;
-  }
-  .specimen-hero__porcelain > * { position: relative; z-index: 1; }
-
-  /* ---- Specimen sheet (the in-flight manifest) ---- */
-  .specimen-sheet__head {
-    display:     flex;
-    align-items: baseline;
-    gap:         0.8ch;
-    padding-block-end: 0.7rem;
-    border-block-end: var(--hairline);
-  }
-  .specimen-sheet__stamp {
-    display:        inline-flex;
-    align-items:    center;
-    gap:            0.7ch;
-    padding-block:  0.18em 0.22em;
-    padding-inline: 0.7em;
-    background:     var(--color-ink);
-    color:          var(--color-porcelain);
-    font-family:    var(--font-mono);
-    font-size:      var(--text-micro);
-    font-weight:    600;
-    text-transform: uppercase;
-    letter-spacing: var(--tracking-caps);
-    line-height:    1;
-  }
-  .specimen-sheet__meta {
-    margin-inline-start: auto;
-    font-family:    var(--font-mono);
-    font-size:      var(--text-micro);
-    text-transform: uppercase;
-    letter-spacing: var(--tracking-caps);
-    color:          var(--color-ink-mute);
-    font-variant-numeric: tabular-nums;
+  @media (max-width: 60rem) {
+    /* Secondary cells (agent + time) drop under the primary at
+       narrow widths so the title stays readable. */
+    .atelier-manifest--inflight {
+      --manifest-columns: auto auto 1fr auto;
+    }
+    .atelier-manifest--inflight .atelier-manifest__cell,
+    .atelier-manifest--inflight .atelier-manifest__cell--time {
+      grid-column: 1 / -1;
+      padding-inline-start: calc(2ch + 7ch + 2.2ch);
+      font-size: var(--text-micro);
+    }
   }
 
-  /* The dashboard hero's in-flight manifest is an
-     .atelier-manifest with the --printed preset (defined in
-     atelier.css). The hero porcelain panel renders index-marks
-     against paper, so we re-tint their hairline to paper-side
-     steel here. */
-  .specimen-hero__porcelain .atelier-manifest .index-mark::before {
-    background: var(--color-steel);
-  }
-
-  .specimen-sheet__empty {
-    margin: 0;
-    padding-block: 1rem;
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    color: var(--color-ink-mute);
-    text-transform: uppercase;
-    letter-spacing: var(--tracking-caps);
-  }
-  .specimen-sheet__empty kbd {
-    margin-inline: 0.15ch;
-  }
-
-  .specimen-sheet__circuit {
-    margin-block-start: auto;
-    margin-block-end: 0;
-  }
-
-  /* ---- Empty hero variant ---- */
-  .specimen-hero--empty .specimen-hero__porcelain {
-    justify-content: center;
-  }
-  .specimen-hero__empty-title {
-    margin: 0;
-    font-size: var(--text-xl);
-    font-weight: 500;
-    letter-spacing: -0.012em;
-    color: var(--color-ink);
-  }
+  /* ---- Empty hero body ---- */
   .specimen-hero__empty-body {
     margin: 0;
-    max-inline-size: 36ch;
-    color: var(--color-ink-soft);
+    max-inline-size: 56ch;
+    color: oklch(72% 0.012 245);
     font-size: var(--text-sm);
   }
 
   /* ---- Hero responsive ---- */
   @media (max-width: 60rem) {
-    .specimen-hero {
-      grid-template-columns: 1fr;
-      grid-template-rows: auto 1px auto;
-      min-block-size: 0;
-    }
-    .specimen-hero__instruments {
-      margin-inline: calc(-1 * clamp(1.5rem, 4vw, 3rem));
-    }
     .specimen-hero__title {
       font-size: clamp(2.2rem, 10vw, 3.4rem);
-    }
-    /* Hero's in-flight manifest re-flows: the secondary cells
-       (agent + time) drop under the primary at narrow widths. */
-    .specimen-hero__porcelain .atelier-manifest__row {
-      grid-template-columns: auto auto 1fr auto !important;
-      gap: 0.8ch;
-    }
-    .specimen-hero__porcelain .atelier-manifest__cell,
-    .specimen-hero__porcelain .atelier-manifest__cell--time {
-      grid-column: 1 / -1;
-      padding-inline-start: calc(2ch + 7ch + 2.2ch);
-      font-size: var(--text-micro);
     }
   }
 
