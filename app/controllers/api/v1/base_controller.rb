@@ -41,6 +41,7 @@ module Api
 
           Current.user       = token.user
           Current.api_token  = token
+          Current.project    = token.user.default_project
           Current.ip_address = request.remote_ip
           Current.user_agent = request.user_agent
           token.authenticate_used!

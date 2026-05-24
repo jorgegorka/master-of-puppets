@@ -12,9 +12,13 @@ class SupervisorV2Test < ActiveSupport::TestCase
   # (or anything captured at load time) leak across workers. Compute the
   # socket + workspace paths per setup so each test gets an isolated supervisor.
   setup do
-    suffix    = "#{Process.pid}_#{object_id}"
-    @socket   = Rails.root.join("tmp/sockets/agents_supervisor_test_#{suffix}.sock")
-    @mop_home = Rails.root.join("tmp/test_mop_home_#{suffix}")
+    suffix       = "#{Process.pid}_#{object_id}"
+    @socket      = Rails.root.join("tmp/sockets/agents_supervisor_test_#{suffix}.sock")
+    @mop_home    = Rails.root.join("tmp/test_mop_home_#{suffix}")
+    # Per-test tmux server so concurrent SupervisorV3Test workers — which
+    # exercise `tmux kill-server` against their own isolated server — can't
+    # accidentally evict this test's terminal sessions.
+    @tmux_socket = "mop-v2-#{suffix}"
     FileUtils.rm_f(@socket)
     FileUtils.mkdir_p(@mop_home.join("memory"))
     FileUtils.mkdir_p(@mop_home.join("skills"))
@@ -22,6 +26,7 @@ class SupervisorV2Test < ActiveSupport::TestCase
     env = {
       "MOP_SUPERVISOR_SOCKET"   => @socket.to_s,
       "MOP_HOME"                => @mop_home.to_s,
+      "MOP_TMUX_SOCKET"         => @tmux_socket,
       "MOP_RPC_BAD_PARSE_CAP"   => "5",
       "MOP_RPC_BAD_PARSE_WINDOW" => "10",
       "MOP_RPC_MAX_LINE"        => "1024",  # tighter cap for the line-too-long probe
@@ -37,6 +42,7 @@ class SupervisorV2Test < ActiveSupport::TestCase
   end
 
   teardown do
+    system("tmux -L #{@tmux_socket} kill-server 2>/dev/null") if @tmux_socket
     Process.kill("TERM", @pid) rescue nil
     Process.wait(@pid) rescue nil
     FileUtils.rm_f(@socket)
@@ -159,7 +165,7 @@ class SupervisorV2Test < ActiveSupport::TestCase
     assert close_resp.dig("result", "ok")
   ensure
     # If anything went sideways, kill the stray tmux session manually so the next run is clean.
-    system("tmux kill-session -t mop-term-#{session_id} 2>/dev/null") if session_id
+    system("tmux -L #{@tmux_socket} kill-session -t mop-term-#{session_id} 2>/dev/null") if session_id
   end
 
   private

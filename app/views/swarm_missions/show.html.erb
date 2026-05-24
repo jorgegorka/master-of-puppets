@@ -32,6 +32,10 @@
         <time datetime="<%= @swarm_mission.created_at.iso8601 %>" title="<%= @swarm_mission.created_at.iso8601 %>">
           <%= @swarm_mission.created_at.strftime("%d %b · %H:%M") %>
         </time>
+        <span aria-hidden="true">·</span>
+        <span title="Worker working directory" class="atelier-head__chrome-cwd">
+          <%= @swarm_mission.effective_working_directory %>
+        </span>
       </span>
     </div>
 

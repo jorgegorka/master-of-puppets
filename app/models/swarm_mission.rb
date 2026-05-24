@@ -1,5 +1,6 @@
 class SwarmMission < ApplicationRecord
   include Eventable
+  include HasProject
   include Cancellable
   include Decomposable
   include Advanceable
@@ -18,10 +19,19 @@ class SwarmMission < ApplicationRecord
 
   validates :title, presence: true
   validates :goal,  presence: true
+  validate  :working_directory_is_an_existing_directory
 
   scope :active,    -> { where.not(state: %i[complete cancelled planning_failed]) }
   scope :recent,    -> { order(created_at: :desc) }
   scope :for_user,  ->(u) { where(user: u) }
+
+  # The directory tmux drops every worker into. Explicit
+  # `working_directory` on the mission acts as a per-mission override; the
+  # normal case is the project's directory, which all missions in that
+  # project inherit.
+  def effective_working_directory
+    working_directory.presence || project&.working_directory.presence || Rails.root.to_s
+  end
 
   def dispatch!
     return unless dispatching?
@@ -37,4 +47,22 @@ class SwarmMission < ApplicationRecord
   def decomposition_prompt(profiles:, user: self.user)
     DecompositionPrompt.new(mission: self, profiles: profiles, user: user)
   end
+
+  private
+    def working_directory_is_an_existing_directory
+      return if working_directory.blank?
+
+      raw = working_directory.to_s
+      if raw.include?("\0")
+        errors.add(:working_directory, "is invalid")
+        return
+      end
+      unless Pathname.new(raw).absolute?
+        errors.add(:working_directory, "must be an absolute path")
+        return
+      end
+      unless File.directory?(raw)
+        errors.add(:working_directory, "is not an existing directory")
+      end
+    end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_05_21_120001) do
+ActiveRecord::Schema[8.1].define(version: 2026_05_23_165635) do
   create_table "agent_profile_skills", force: :cascade do |t|
     t.integer "agent_profile_id", null: false
     t.datetime "created_at", null: false
@@ -25,7 +25,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_21_120001) do
     t.json "avoid_tasks", default: [], null: false
     t.string "body_digest"
     t.datetime "created_at", null: false
-    t.string "cwd", null: false
     t.string "display_name", null: false
     t.boolean "enabled", default: true, null: false
     t.string "model", null: false
@@ -76,6 +75,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_21_120001) do
     t.integer "forked_from_id"
     t.datetime "last_active_at"
     t.string "model", null: false
+    t.integer "project_id", null: false
     t.string "provider", null: false
     t.string "share_token"
     t.integer "swarm_assignment_id"
@@ -83,6 +83,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_21_120001) do
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
     t.index ["forked_from_id"], name: "index_chat_sessions_on_forked_from_id"
+    t.index ["project_id"], name: "index_chat_sessions_on_project_id"
     t.index ["share_token"], name: "index_chat_sessions_on_share_token", unique: true, where: "share_token IS NOT NULL"
     t.index ["swarm_assignment_id"], name: "index_chat_sessions_on_swarm_assignment_id"
     t.index ["user_id"], name: "index_chat_sessions_on_user_id"
@@ -196,6 +197,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_21_120001) do
     t.index ["created_at"], name: "index_messages_on_created_at"
   end
 
+  create_table "projects", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.boolean "default", default: false, null: false
+    t.string "name", null: false
+    t.string "slug", null: false
+    t.datetime "updated_at", null: false
+    t.integer "user_id", null: false
+    t.string "working_directory", null: false
+    t.index ["user_id", "slug"], name: "index_projects_on_user_id_and_slug", unique: true
+    t.index ["user_id"], name: "index_projects_on_user_id"
+    t.index ["user_id"], name: "index_projects_on_user_id_when_default", unique: true, where: "\"default\" = 1"
+  end
+
   create_table "provider_configs", force: :cascade do |t|
     t.json "allowed_tools", default: []
     t.text "api_key"
@@ -227,12 +241,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_21_120001) do
     t.string "model", null: false
     t.string "name", null: false
     t.datetime "next_run_at"
+    t.integer "project_id", null: false
     t.text "prompt", null: false
     t.string "provider", null: false
     t.json "skill_slugs", default: [], null: false
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
     t.index ["next_run_at"], name: "index_scheduled_jobs_on_next_run_at"
+    t.index ["project_id"], name: "index_scheduled_jobs_on_project_id"
     t.index ["user_id", "name"], name: "index_scheduled_jobs_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_scheduled_jobs_on_user_id"
   end
@@ -355,11 +371,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_21_120001) do
     t.text "decomposition_notes"
     t.text "goal", null: false
     t.integer "mode", default: 0, null: false
+    t.integer "project_id", null: false
     t.integer "state", default: 0, null: false
     t.string "title", null: false
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
+    t.string "working_directory"
     t.index ["created_by_id"], name: "index_swarm_missions_on_created_by_id"
+    t.index ["project_id"], name: "index_swarm_missions_on_project_id"
     t.index ["user_id", "state"], name: "index_swarm_missions_on_user_id_and_state"
     t.index ["user_id"], name: "index_swarm_missions_on_user_id"
   end
@@ -369,11 +388,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_21_120001) do
     t.datetime "created_at", null: false
     t.string "cwd", null: false
     t.datetime "last_activity_at", null: false
+    t.integer "project_id", null: false
     t.integer "rows", default: 40, null: false
     t.integer "status", default: 0, null: false
     t.string "tmux_session_name", null: false
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
+    t.index ["project_id"], name: "index_terminal_sessions_on_project_id"
     t.index ["tmux_session_name"], name: "index_terminal_sessions_on_tmux_session_name", unique: true
     t.index ["user_id", "status"], name: "index_terminal_sessions_on_user_id_and_status"
     t.index ["user_id"], name: "index_terminal_sessions_on_user_id"
@@ -427,6 +448,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_21_120001) do
   add_foreign_key "chat_session_pins", "chat_sessions"
   add_foreign_key "chat_session_pins", "users"
   add_foreign_key "chat_sessions", "chat_sessions", column: "forked_from_id"
+  add_foreign_key "chat_sessions", "projects"
   add_foreign_key "chat_sessions", "swarm_assignments"
   add_foreign_key "chat_sessions", "users"
   add_foreign_key "events", "users", column: "creator_id"
@@ -435,8 +457,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_21_120001) do
   add_foreign_key "mcp_servers", "users"
   add_foreign_key "mcp_tools", "mcp_servers"
   add_foreign_key "messages", "chat_sessions"
+  add_foreign_key "projects", "users"
   add_foreign_key "scheduled_job_pauses", "scheduled_jobs"
   add_foreign_key "scheduled_job_pauses", "users"
+  add_foreign_key "scheduled_jobs", "projects"
   add_foreign_key "scheduled_jobs", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "skill_enablements", "skills"
@@ -451,8 +475,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_21_120001) do
   add_foreign_key "swarm_events", "swarm_missions"
   add_foreign_key "swarm_mission_cancellations", "swarm_missions"
   add_foreign_key "swarm_mission_cancellations", "users"
+  add_foreign_key "swarm_missions", "projects"
   add_foreign_key "swarm_missions", "users"
   add_foreign_key "swarm_missions", "users", column: "created_by_id"
+  add_foreign_key "terminal_sessions", "projects"
   add_foreign_key "terminal_sessions", "users"
   add_foreign_key "tool_calls", "messages"
   add_foreign_key "user_settings", "users"

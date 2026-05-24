@@ -41,6 +41,6 @@ class SwarmMissionsController < ApplicationController
 
   private
     def swarm_mission_params
-      params.require(:swarm_mission).permit(:title, :goal, :mode)
+      params.require(:swarm_mission).permit(:title, :goal, :mode, :working_directory)
     end
 end

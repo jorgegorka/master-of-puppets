@@ -33,6 +33,36 @@ admin.user_setting.update!(theme: "claude-official", accent: "indigo")
 member1.user_setting.update!(theme: "claude-official", accent: "green")
 member2.user_setting.update!(theme: "claude-official", accent: "violet")
 
+# --- 2.5 Projects ------------------------------------------------------------
+# User.after_create already seeds a default project per user pointing at
+# Rails.root. Add a second project for the admin so the navbar switcher has
+# something to switch to, and so the index page demonstrates the
+# "multi-project" mental model out of the box. We anchor it on a directory
+# under MOP_HOME (a) so the working_directory validation passes on a fresh
+# install, (b) so seed-managed files don't leak into the operator's actual
+# filesystem outside the workspace.
+side_project_root = Pathname.new(Rails.application.config.x.mop_home).join("projects/sample-side-repo")
+FileUtils.mkdir_p(side_project_root)
+sample_readme = side_project_root.join("README.md")
+sample_readme.write(<<~MD) unless sample_readme.exist?
+  # Sample side repo
+
+  This directory is a stand-in for "another codebase the admin user is
+  juggling in parallel." Switch to the **Sample Side Repo** project in
+  the navbar to see chats / missions / terminals routed through this
+  working directory instead of the main app root.
+MD
+
+side_project = admin.projects.find_or_create_by!(slug: "sample-side-repo") do |p|
+  p.name              = "Sample Side Repo"
+  p.working_directory = side_project_root.to_s
+  p.default           = false
+end
+
+# Re-stamp the working directory each seed run so a moved MOP_HOME (e.g.
+# different developer's machine) keeps the path correct.
+side_project.update!(working_directory: side_project_root.to_s) if side_project.working_directory != side_project_root.to_s
+
 # --- 3. ProviderConfigs ------------------------------------------------------
 # claude-cli is the new default for Claude-backed agents: it shells out to the
 # `claude` Code CLI (subscription OAuth from ~/.claude/) instead of using an
@@ -298,6 +328,21 @@ member2.chat_sessions.find_or_create_by!(title: "Empty draft") do |s|
   s.assign_attributes(model: SEED_MODEL, provider: SEED_PROVIDER, last_active_at: 2.hours.ago)
 end
 
+# One chat in the admin's second project. Find-by `(user, title)` first so
+# re-running the seed doesn't accidentally land it in the default project
+# on the lookup (then route it to the side project on initialize).
+side_chat = admin.chat_sessions.where(project: side_project)
+                  .find_or_initialize_by(title: "Sample side-repo: README pass")
+if side_chat.new_record?
+  side_chat.assign_attributes(model: SEED_MODEL, provider: SEED_PROVIDER, last_active_at: 30.minutes.ago)
+  side_chat.save!
+end
+populate_messages(side_chat, [
+  { role: :user,      content_blocks: [ { "type" => "text", "text" => "Take a first pass at the README for this repo." } ] },
+  { role: :assistant, content_blocks: [ { "type" => "text", "text" => "Reading README.md — it's still the seed stub. Want me to draft an actual intro section?" } ],
+    prompt_tokens: 120, completion_tokens: 28, cost_usd: 0.000700 }
+])
+
 # --- 10. Scheduled jobs + runs -----------------------------------------------
 paused_job = admin.scheduled_jobs.find_or_create_by!(name: "Daily standup digest") do |j|
   j.assign_attributes(
@@ -491,6 +536,20 @@ unless cancelled_mission.reload.respond_to?(:cancellation) && cancelled_mission.
   end
 end
 
+# A swarm mission anchored to the side project — demonstrates that
+# mission.project.working_directory routes per project.
+side_mission = admin.swarm_missions.where(project: side_project)
+                     .find_or_initialize_by(title: "Sample side-repo: bootstrap")
+if side_mission.new_record? && backend_profile
+  side_mission.assign_attributes(
+    created_by: admin,
+    goal:       "Land the initial README + a minimal Rakefile so the side repo is a real project.",
+    state:      :planning,
+    mode:       :manual
+  )
+  side_mission.save!
+end
+
 # --- 12. Terminal sessions (admin only) --------------------------------------
 admin.terminal_sessions.find_or_create_by!(tmux_session_name: "mop-seed-live") do |t|
   t.assign_attributes(cwd: ".", cols: 120, rows: 40, status: :live, last_activity_at: 1.minute.ago)
@@ -504,8 +563,20 @@ admin.terminal_sessions.find_or_create_by!(tmux_session_name: "mop-seed-terminat
   t.assign_attributes(cwd: ".", cols: 120, rows: 40, status: :terminated, last_activity_at: 3.hours.ago)
 end
 
+# One terminal in the side project so the Terminals page also reflects the
+# switcher state when the operator flips projects.
+admin.terminal_sessions.where(project: side_project)
+     .find_or_create_by!(tmux_session_name: "mop-seed-side") do |t|
+       t.assign_attributes(cwd: ".", cols: 120, rows: 40, status: :detached, last_activity_at: 20.minutes.ago)
+     end
+
 # --- 13. Summary -------------------------------------------------------------
 puts "[seed] done"
 puts "[seed]   admin:   admin@test.com  / #{SEED_PASSWORD}"
 puts "[seed]   member1: member1@test.com / #{SEED_PASSWORD}"
 puts "[seed]   member2: member2@test.com / #{SEED_PASSWORD}  (no skills installed)"
+puts "[seed]   projects:"
+admin.projects.order(default: :desc, created_at: :asc).each do |p|
+  marker = p.default? ? "default" : "side"
+  puts "[seed]     - #{p.name.ljust(20)} #{marker.ljust(8)} #{p.working_directory}"
+end

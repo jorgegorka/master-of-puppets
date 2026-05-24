@@ -1,0 +1,31 @@
+# Each user gets a default project pointing at the app root. Test code
+# that creates ChatSession / ScheduledJob / SwarmMission / TerminalSession
+# rows relies on the HasProject lambda default resolving Current.project —
+# which `test_helper.rb` seeds from these fixtures.
+one_default:
+  user: one
+  name: "Master Of Puppets"
+  slug: "master-of-puppets"
+  working_directory: <%= Rails.root.to_s %>
+  default: true
+
+two_default:
+  user: two
+  name: "Master Of Puppets"
+  slug: "master-of-puppets"
+  working_directory: <%= Rails.root.to_s %>
+  default: true
+
+member_default:
+  user: member
+  name: "Master Of Puppets"
+  slug: "master-of-puppets"
+  working_directory: <%= Rails.root.to_s %>
+  default: true
+
+admin_default:
+  user: admin
+  name: "Master Of Puppets"
+  slug: "master-of-puppets"
+  working_directory: <%= Rails.root.to_s %>
+  default: true

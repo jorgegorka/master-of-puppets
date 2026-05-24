@@ -1,5 +1,6 @@
 class TerminalSession < ApplicationRecord
   include Eventable
+  include HasProject
   include Sweepable
 
   belongs_to :user

@@ -1,0 +1,26 @@
+<% content_for :title, "New project" %>
+
+<section class="swarm-page">
+  <header class="atelier-head">
+    <div class="atelier-head__chrome">
+      <span class="routing-id atelier-head__id">PROJECTS / NEW</span>
+      <span class="atelier-head__chrome-meta">
+        <%= link_to "← Back to projects", projects_path %>
+      </span>
+    </div>
+    <div class="atelier-head__main">
+      <div class="atelier-head__heading">
+        <span class="atelier-head__eyebrow">
+          <span aria-hidden="true">— 01</span>
+          <span>Project</span>
+        </span>
+        <h1 class="atelier-head__title">New project</h1>
+        <p class="atelier-head__goal">
+          Name the project and point it at a directory on disk. Every chat, job, swarm mission, and terminal created here will run inside that directory.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <%= render "form", project: @project %>
+</section>

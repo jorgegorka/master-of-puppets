@@ -427,6 +427,16 @@
     color:          var(--color-ink-mute);
     font-variant-numeric: tabular-nums;
   }
+  .atelier-head__chrome-cwd {
+    max-inline-size: 36ch;
+    overflow:        hidden;
+    text-overflow:   ellipsis;
+    white-space:     nowrap;
+    text-transform:  none;
+    letter-spacing:  0;
+    direction:       rtl;
+    text-align:      end;
+  }
 
   /* The headline row — heading on the inline-start, actions inline-end. */
   .atelier-head__main {

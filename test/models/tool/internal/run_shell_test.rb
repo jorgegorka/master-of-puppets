@@ -50,11 +50,18 @@ class Tool::Internal::RunShellTest < ActiveSupport::TestCase
     assert_match(/hello/, result.output)
   end
 
-  test "runs in MOP_HOME cwd" do
+  test "runs in the current project's working directory" do
     File.write(File.join(@tmp, "marker.txt"), "x")
+    project = users(:one).default_project
+    original = project.working_directory
+    project.update_columns(working_directory: @tmp)
+    Current.project = project.reload
+
     result = Tool::Internal::RunShell.invoke(input: { "command" => "ls" }, user: @admin)
     refute result.is_error
     assert_match(/marker\.txt/, result.output)
+  ensure
+    project&.update_columns(working_directory: original) if defined?(original) && original
   end
 
   test "captures non-zero exit" do

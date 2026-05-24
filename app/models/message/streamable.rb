@@ -117,9 +117,10 @@ module Message::Streamable
   # so subsequent turns can `--resume` instead of starting from scratch.
   def session_context
     {
-      chat_session_id: chat_session.id,
-      cli_session_id:  chat_session.cli_session_id,
-      on_session_id:   ->(sid) {
+      chat_session_id:           chat_session.id,
+      cli_session_id:            chat_session.cli_session_id,
+      project_working_directory: chat_session.project&.working_directory,
+      on_session_id:             ->(sid) {
         next if chat_session.cli_session_id.present?
         chat_session.update_column(:cli_session_id, sid)
       }

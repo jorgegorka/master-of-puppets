@@ -1,6 +1,7 @@
 alpha:
   user:       one
   created_by: one
+  project:    one_default
   title: "Alpha mission"
   goal:  "Build the X feature"
   state: 0
@@ -9,6 +10,7 @@ alpha:
 alpha_cancelled:
   user:       one
   created_by: one
+  project:    one_default
   title: "Cancelled"
   goal:  "Was cancelled"
   state: 6

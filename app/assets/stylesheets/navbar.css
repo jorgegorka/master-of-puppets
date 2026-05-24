@@ -298,6 +298,68 @@
     background: color-mix(in oklch, var(--color-signal-wash) 50%, transparent);
   }
 
+  /* ---------- Project switcher ---------- */
+  .navbar__project {
+    display:        inline-flex;
+    align-items:    center;
+    gap:            0.6ch;
+    padding-block:  0.35rem;
+    padding-inline: 0.7rem;
+    margin-inline-end: 1ch;
+    background:     transparent;
+    border:         1px solid var(--color-rule);
+    border-radius:  var(--radius-sm);
+    color:          var(--color-ink);
+    font:           inherit;
+    font-size:      var(--text-xs);
+    cursor:         pointer;
+    transition:
+      background-color var(--duration-instant) var(--ease-out-quart),
+      border-color var(--duration-instant) var(--ease-out-quart);
+  }
+  .navbar__project:hover {
+    background:   color-mix(in oklch, var(--color-canvas-raise) 80%, transparent);
+    border-color: var(--color-signal);
+  }
+  .navbar__project-label {
+    font-family:    var(--font-mono);
+    font-size:      var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color:          var(--color-ink-mute);
+  }
+  .navbar__project-name {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    color:       var(--color-ink);
+  }
+  .navbar__project-chevron {
+    inline-size: 0.9rem;
+    block-size:  0.9rem;
+    color:       var(--color-ink-mute);
+  }
+  .navbar__project-menu {
+    inset-inline-start: var(--gutter-app);
+    inset-inline-end:   auto;
+  }
+  .navbar__project-switch-form {
+    margin: 0;
+  }
+  .navbar__project-switch-form button {
+    inline-size: 100%;
+    text-align:  start;
+    background:  transparent;
+    border:      0;
+    cursor:      pointer;
+    font:        inherit;
+    color:       inherit;
+    padding:     0;
+  }
+  .navbar__identity-link--active {
+    color:       var(--color-signal);
+    font-weight: 500;
+  }
+
   /* ---------- Identity ---------- */
   .navbar__identity {
     display:        inline-flex;

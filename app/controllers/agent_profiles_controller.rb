@@ -44,8 +44,7 @@ class AgentProfilesController < ApplicationController
   private
     def profile_params
       params.require(:agent_profile).permit(
-        :slug, :display_name, :role, :model, :provider,
-        :cwd, :enabled,
+        :slug, :display_name, :role, :model, :provider, :enabled,
         specialties: [], avoid_tasks: [], skill_ids: []
       )
     end

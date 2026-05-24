@@ -1,5 +1,6 @@
 daily_digest:
   user: one
+  project: one_default
   name: "Daily digest"
   cron: "0 9 * * *"
   prompt: "Summarize yesterday's commits"
@@ -10,6 +11,7 @@ daily_digest:
 
 hourly_lint:
   user: one
+  project: one_default
   name: "Hourly lint"
   cron: "0 * * * *"
   prompt: "Check rubocop"

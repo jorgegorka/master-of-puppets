@@ -1,0 +1,62 @@
+<% content_for :title, "Projects" %>
+
+<section class="swarm-page">
+  <header class="atelier-head atelier-head--lg">
+    <div class="atelier-head__chrome">
+      <span class="routing-id atelier-head__id">PROJECTS</span>
+      <span class="signal-lamp" aria-hidden="true">
+        <span class="signal-lamp__dot"></span>
+        <span><%= pluralize(@projects.size, "project") %></span>
+      </span>
+      <span class="atelier-head__chrome-meta">
+        <span title="Currently active project"><%= Current.project&.name %> active</span>
+      </span>
+    </div>
+    <div class="atelier-head__main">
+      <div class="atelier-head__heading">
+        <span class="atelier-head__eyebrow">
+          <span aria-hidden="true">— 01</span>
+          <span>Project manifest</span>
+        </span>
+        <h1 class="atelier-head__title">Projects</h1>
+        <p class="atelier-head__goal">
+          A project is a name and a working directory. Chats, jobs, swarm missions, and terminals all live inside the active project.
+        </p>
+      </div>
+      <div class="atelier-head__actions">
+        <%= link_to "New project", new_project_path, class: "btn btn--primary btn--sm" %>
+      </div>
+    </div>
+  </header>
+
+  <ol class="atelier-manifest atelier-manifest--missions">
+    <% @projects.each_with_index do |project, idx| -%>
+      <li id="<%= dom_id(project) %>" class="atelier-manifest__row">
+        <span class="index-mark"><%= sprintf("%02d", idx + 1) %></span>
+        <span class="routing-id <%= "routing-id--live" if Current.project&.id == project.id %>">
+          P-<%= sprintf("%04d", project.id) %>
+        </span>
+        <%= link_to project.name, edit_project_path(project), class: "atelier-manifest__primary" %>
+        <% if project.default? %>
+          <span class="badge badge--ok">default</span>
+        <% else %>
+          <span class="badge badge--ghost">project</span>
+        <% end %>
+        <span class="atelier-manifest__cell atelier-manifest__cell--mute">
+          <%= project.working_directory %>
+        </span>
+        <span class="atelier-manifest__actions">
+          <% if Current.project&.id != project.id %>
+            <%= button_to "Switch", project_switch_path(project), method: :post,
+                          class: "btn btn--mono btn--sm" %>
+          <% end %>
+          <% unless project.default? %>
+            <%= button_to "Delete", project_path(project), method: :delete,
+                          class: "btn btn--destructive btn--sm",
+                          data: { turbo_confirm: "Delete #{project.name}?" } %>
+          <% end %>
+        </span>
+      </li>
+    <% end -%>
+  </ol>
+</section>

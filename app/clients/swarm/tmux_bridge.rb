@@ -1,23 +1,23 @@
 module Swarm
   # Rails-side facade over the supervisor's swarm.* JSON-RPC methods.
-  # Mirrors Terminal::TmuxManager: cwd is hardened through WorkspacePath
-  # before reaching the supervisor, so a malicious raw path like
-  # '../../etc' on an agent profile is caught here and never touches
-  # `tmux new-session -c ...`. The supervisor still uses array-form Open3
-  # and integer coercion as defence-in-depth.
+  # Workers spawn into the mission's working directory — a per-mission
+  # path the operator chooses when filing the mission (defaulting to
+  # the app's own root). Path comes from a validated model field, never
+  # raw JSON-RPC params, so the supervisor's array-form Open3 +
+  # Integer-coerced assignment_id remain the only chokepoints needed
+  # for shell-metachar safety.
   class TmuxBridge
     DEFAULT_COLS = 120
     DEFAULT_ROWS = 40
 
     def self.spawn_worker(assignment)
       profile = assignment.agent_profile
-      cwd     = WorkspacePath.resolve(root: ".", raw: relative_cwd(profile.cwd)).to_s
       AgentsSupervisor::Client.call(
         "swarm.spawn_worker",
         {
           assignment_id: assignment.id,
           profile_slug:  profile.slug,
-          cwd:           cwd,
+          cwd:           assignment.swarm_mission.effective_working_directory,
           provider:      profile.provider,
           model:         profile.model,
           cols:          DEFAULT_COLS,
@@ -36,19 +36,6 @@ module Swarm
 
     def self.fifo_path(assignment)
       Rails.root.join("tmp/sockets/swarm-#{assignment.id}.fifo")
-    end
-
-    private_class_method def self.relative_cwd(raw_cwd)
-      base = Pathname.new(Rails.application.config.x.mop_home).realpath
-      candidate = Pathname.new(raw_cwd.to_s)
-      if candidate.absolute?
-        # Convert absolute paths to workspace-relative so WorkspacePath can
-        # vet them; if the absolute path lives outside ${MOP_HOME}, the
-        # relative_path_from yields "../..." which WorkspacePath rejects.
-        candidate.cleanpath.relative_path_from(base).to_s
-      else
-        raw_cwd.to_s.presence || "."
-      end
     end
   end
 end

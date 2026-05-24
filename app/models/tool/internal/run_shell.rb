@@ -46,10 +46,7 @@ class Tool::Internal::RunShell < Tool::Internal
   # If the supervisor isn't reachable, fall back to the in-process path so
   # dev environments without a running supervisor can still test the tool.
   def self.invoke_via_supervisor(command)
-    # Run mop_home through WorkspacePath so a symlinked or relocated config
-    # value is realpath-resolved before the supervisor uses it as cwd —
-    # matches the resolution every other workspace-touching path takes.
-    cwd = WorkspacePath.resolve(root: ".", raw: ".").absolute.to_s
+    cwd = effective_cwd
     result = AgentsSupervisor::Client.call("shell.run", { command: command, cwd: cwd, timeout: TIMEOUT_SECONDS }, timeout: TIMEOUT_SECONDS + 5)
 
     if result["timed_out"]
@@ -85,8 +82,17 @@ class Tool::Internal::RunShell < Tool::Internal
     SCRUBBED_ENV.each_with_object({}) { |k, h| h[k] = nil }
   end
 
+  # The shell runs in the active project's working directory so an operator
+  # asking the chat to "list files" or "run tests" lands in the codebase
+  # they're actually working on. Falls back to Rails.root when nothing else
+  # is set — matches the project-bootstrap default and keeps the tool
+  # usable in setups (e.g. one-off tests) without a Current.project.
+  def self.effective_cwd
+    Current.project&.working_directory.presence || Rails.root.to_s
+  end
+
   def self.run_with_timeout(command)
-    cwd = Rails.application.config.x.mop_home
+    cwd = effective_cwd
     pid = nil
     stdin, stdout, stderr, wait_thr = Open3.popen3(scrubbed_env, command, chdir: cwd, pgroup: true)
     stdin.close

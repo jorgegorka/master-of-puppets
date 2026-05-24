@@ -67,6 +67,10 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :projects, only: %i[index new create edit update destroy] do
+    resource :switch, only: %i[create], module: :projects, controller: "switches"
+  end
+
   resources :swarm_missions, path: "swarm/missions" do
     scope module: :swarm_missions do
       resources :assignments,  only: %i[update]

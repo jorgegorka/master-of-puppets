@@ -1,0 +1,23 @@
+<% content_for :title, "Edit #{@project.name}" %>
+
+<section class="swarm-page">
+  <header class="atelier-head">
+    <div class="atelier-head__chrome">
+      <span class="routing-id atelier-head__id">PROJECTS / EDIT</span>
+      <span class="atelier-head__chrome-meta">
+        <%= link_to "← Back to projects", projects_path %>
+      </span>
+    </div>
+    <div class="atelier-head__main">
+      <div class="atelier-head__heading">
+        <span class="atelier-head__eyebrow">
+          <span aria-hidden="true">— 01</span>
+          <span>Project</span>
+        </span>
+        <h1 class="atelier-head__title">Edit <%= @project.name %></h1>
+      </div>
+    </div>
+  </header>
+
+  <%= render "form", project: @project %>
+</section>

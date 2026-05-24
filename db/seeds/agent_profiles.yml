@@ -10,7 +10,6 @@ profiles:
       - background jobs
     avoid_tasks:
       - frontend styling
-    cwd: agents/backend
     enabled: true
 
   - slug: frontend
@@ -24,7 +23,6 @@ profiles:
       - CSS @layer
     avoid_tasks:
       - migrations
-    cwd: agents/frontend
     enabled: true
 
   - slug: reviewer
@@ -38,7 +36,6 @@ profiles:
       - test coverage gaps
     avoid_tasks:
       - writing new code
-    cwd: agents/reviewer
     enabled: true
 
   - slug: researcher
@@ -52,7 +49,6 @@ profiles:
       - summarizing sources
     avoid_tasks:
       - code edits
-    cwd: agents/researcher
     enabled: true
 
   - slug: devops
@@ -66,5 +62,4 @@ profiles:
       - CI pipelines
     avoid_tasks:
       - product copy
-    cwd: agents/devops
     enabled: true

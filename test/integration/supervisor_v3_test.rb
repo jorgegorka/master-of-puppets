@@ -14,6 +14,11 @@ class SupervisorV3Test < ActiveSupport::TestCase
     suffix    = "#{Process.pid}_#{object_id}"
     @socket   = Rails.root.join("tmp/sockets/agents_supervisor_v3_test_#{suffix}.sock")
     @mop_home = Rails.root.join("tmp/test_mop_home_v3_#{suffix}")
+    # Per-test tmux server socket. Parallel workers all share the host's
+    # default tmux server, so the kill-server branch below would otherwise
+    # evict every other worker's swarm sessions and produce flaky
+    # "internal error" responses on unrelated send_keys/close_worker calls.
+    @tmux_socket = "mop-v3-#{suffix}"
     FileUtils.rm_f(@socket)
     FileUtils.mkdir_p(@mop_home.join("memory"))
     FileUtils.mkdir_p(@mop_home.join("skills"))
@@ -21,6 +26,7 @@ class SupervisorV3Test < ActiveSupport::TestCase
     env = {
       "MOP_SUPERVISOR_SOCKET" => @socket.to_s,
       "MOP_HOME"              => @mop_home.to_s,
+      "MOP_TMUX_SOCKET"       => @tmux_socket,
       "RAILS_ENV"             => Rails.env
     }
     @pid = Process.spawn(env, Rails.root.join("bin/agents_supervisor").to_s, out: File::NULL, err: File::NULL)
@@ -38,8 +44,11 @@ class SupervisorV3Test < ActiveSupport::TestCase
 
   teardown do
     @spawned_assignment_ids&.each do |id|
-      system("tmux kill-session -t mop-swarm-#{id} 2>/dev/null")
+      system("tmux -L #{@tmux_socket} kill-session -t mop-swarm-#{id} 2>/dev/null")
     end
+    # Drop the per-test tmux server outright — cheaper than tracking sessions
+    # and guarantees no zombie sessions outlive the test.
+    system("tmux -L #{@tmux_socket} kill-server 2>/dev/null") if @tmux_socket
     Process.kill("TERM", @pid) rescue nil
     Process.wait(@pid) rescue nil
     FileUtils.rm_f(@socket)
@@ -75,21 +84,24 @@ class SupervisorV3Test < ActiveSupport::TestCase
   # Under parallel-test load, the host tmux server can shut down (or its
   # socket can vanish) between two close calls because some *other* test
   # finished cleanup at the same time. tmux then emits "no current target"
-  # or "error connecting to .../default (No such file or directory)" — both
-  # outside the close handler's earlier idiom list. Reproduce the scenario
-  # deterministically by killing the host server between calls.
+  # or "error connecting to .../<socket> (No such file or directory)" —
+  # both outside the close handler's earlier idiom list. Reproduce the
+  # scenario deterministically by killing this test's own tmux server
+  # between calls. Killing the host's default server here would tear down
+  # every parallel worker's swarm/terminal sessions, so the supervisor
+  # runs against a per-test socket (MOP_TMUX_SOCKET) and we kill that one.
   test "swarm.close_worker tolerates tmux server vanishing between calls" do
     id = unique_assignment_id
     rpc(method: "swarm.spawn_worker",
         params: { assignment_id: id, profile_slug: "test", cwd: @mop_home.to_s, cols: 80, rows: 24 },
         timeout: 5)
 
-    system("tmux kill-server 2>/dev/null")
-    # Also remove tmux's socket file — under heavy parallel load this gets
+    system("tmux -L #{@tmux_socket} kill-server 2>/dev/null")
+    # Also remove the socket file — under heavy parallel load this gets
     # cleaned up before the next close call lands. Without rm-ing it here
     # the test only hits the "no server running" idiom (which the old code
-    # happened to match) and misses "error connecting to .../default".
-    Dir["/tmp/tmux-*/default", "/private/tmp/tmux-*/default"].each { |p| File.unlink(p) rescue nil }
+    # happened to match) and misses "error connecting to .../<socket>".
+    Dir["/tmp/tmux-*/#{@tmux_socket}", "/private/tmp/tmux-*/#{@tmux_socket}"].each { |p| File.unlink(p) rescue nil }
 
     response = rpc(method: "swarm.close_worker", params: { assignment_id: id }, timeout: 5)
     assert response.dig("result", "ok"), "close_worker should be idempotent when the tmux server has vanished, got #{response.inspect}"

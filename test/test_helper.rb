@@ -31,6 +31,7 @@ module ActiveSupport
     setup do
       Current.session    = sessions(:one) if Session.exists?(sessions(:one).id)
       Current.user       = Current.session&.user
+      Current.project    = Current.user&.default_project
       Current.ip_address = "127.0.0.1"
       Current.user_agent = "test-agent"
     rescue ActiveRecord::Fixture::FixtureError, NoMethodError

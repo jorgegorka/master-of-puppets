@@ -29,6 +29,15 @@ module AgentsSupervisor
   WRITE_QUEUE_SIZE   = 256
   SOCKET_PATH        = Pathname.new(ENV.fetch("MOP_SUPERVISOR_SOCKET", Rails.root.join("tmp/sockets/agents_supervisor.sock").to_s))
 
+  # Optional dedicated tmux server socket. When MOP_TMUX_SOCKET is set,
+  # every tmux command runs via `tmux -L <name>` so the supervisor owns
+  # its own tmux state instead of sharing the user's default server. The
+  # integration suite sets this per test — without it, the `kill-server`
+  # branch in supervisor_v3_test.rb tears down every other parallel
+  # worker's swarm/terminal sessions and produces flaky "internal error"
+  # responses on unrelated tests.
+  TMUX_ARGV = (ENV["MOP_TMUX_SOCKET"].to_s.empty? ? [ "tmux" ] : [ "tmux", "-L", ENV["MOP_TMUX_SOCKET"] ]).freeze
+
   # One ConnectionPump per accepted UNIX socket connection. Owns a reader
   # thread (parses incoming JSON-RPC lines, dispatches to the shared pool)
   # and a writer thread (drains the write queue to the wire). Notification
@@ -317,20 +326,20 @@ module AgentsSupervisor
       cols = Integer(cols)
       rows = Integer(rows)
       name = name_for(sid)
-      run!("tmux", "new-session", "-d", "-s", name, "-x", cols.to_s, "-y", rows.to_s, "-c", cwd)
+      run!(*TMUX_ARGV, "new-session", "-d", "-s", name, "-x", cols.to_s, "-y", rows.to_s, "-c", cwd)
       fifo = fifo_path(sid)
       File.mkfifo(fifo.to_s) unless fifo.exist?
       # pipe-pane's shell argument is evaluated through /bin/sh -c. The FIFO
       # path is built from a coerced Integer session_id so even a malicious
       # JSON-RPC client can't smuggle shell metacharacters here; the
       # Shellwords.escape is defence-in-depth for the FIFO_DIR component.
-      run!("tmux", "pipe-pane", "-t", name, "-o", "cat >> #{Shellwords.escape(fifo.to_s)}")
+      run!(*TMUX_ARGV, "pipe-pane", "-t", name, "-o", "cat >> #{Shellwords.escape(fifo.to_s)}")
       { tmux_session_name: name, fifo: fifo.to_s }
     end
 
     def input(session_id:, data:, **)
       sid = coerce_session_id(session_id)
-      run!("tmux", "send-keys", "-t", name_for(sid), "-l", data.to_s)
+      run!(*TMUX_ARGV, "send-keys", "-t", name_for(sid), "-l", data.to_s)
       { ok: true }
     end
 
@@ -338,14 +347,14 @@ module AgentsSupervisor
       sid  = coerce_session_id(session_id)
       cols = Integer(cols)
       rows = Integer(rows)
-      run!("tmux", "resize-window", "-t", name_for(sid), "-x", cols.to_s, "-y", rows.to_s)
+      run!(*TMUX_ARGV, "resize-window", "-t", name_for(sid), "-x", cols.to_s, "-y", rows.to_s)
       { ok: true }
     end
 
     def close(session_id:, **)
       sid  = coerce_session_id(session_id)
       name = name_for(sid)
-      out, _status = Open3.capture2e("tmux", "kill-session", "-t", name)
+      out, _status = Open3.capture2e(*TMUX_ARGV, "kill-session", "-t", name)
       FileUtils.rm_f(fifo_path(sid).to_s)
       # End-state, not error-string: tmux has at least four idioms for
       # "session/server is gone" ("can't find session", "no server running",
@@ -362,7 +371,7 @@ module AgentsSupervisor
 
     def capture(session_id:, lines: 500, **)
       sid = coerce_session_id(session_id)
-      out, status = Open3.capture2e("tmux", "capture-pane", "-p", "-t", name_for(sid), "-S", "-#{Integer(lines)}")
+      out, status = Open3.capture2e(*TMUX_ARGV, "capture-pane", "-p", "-t", name_for(sid), "-S", "-#{Integer(lines)}")
       raise "tmux capture-pane failed: #{out}" unless status.success?
       { text: out }
     end
@@ -386,7 +395,7 @@ module AgentsSupervisor
       end
 
       def session_alive?(name)
-        _out, status = Open3.capture2e("tmux", "has-session", "-t", name)
+        _out, status = Open3.capture2e(*TMUX_ARGV, "has-session", "-t", name)
         status.success?
       end
 
@@ -417,7 +426,12 @@ module AgentsSupervisor
       cols = Integer(cols)
       rows = Integer(rows)
       name = name_for(aid)
-      run!("tmux", "new-session", "-d", "-s", name, "-x", cols.to_s, "-y", rows.to_s, "-c", cwd)
+      # tmux silently falls back to $HOME when given a non-existent -c dir,
+      # which lands the worker in an unfamiliar folder and trips the claude
+      # CLI's first-run trust prompt. Rails-side `SwarmMission` validates
+      # the path exists before save, so mkdir_p here is a no-op safety net.
+      FileUtils.mkdir_p(cwd)
+      run!(*TMUX_ARGV, "new-session", "-d", "-s", name, "-x", cols.to_s, "-y", rows.to_s, "-c", cwd)
       fifo = fifo_path(aid)
       unless fifo.exist?
         File.mkfifo(fifo.to_s)
@@ -426,21 +440,21 @@ module AgentsSupervisor
       # pipe-pane shell argument is /bin/sh -c evaluated. The FIFO path is
       # built from a coerced Integer assignment_id and Shellwords.escape'd,
       # so a malicious JSON-RPC client can't smuggle shell metacharacters.
-      run!("tmux", "pipe-pane", "-t", name, "-o", "cat >> #{Shellwords.escape(fifo.to_s)}")
+      run!(*TMUX_ARGV, "pipe-pane", "-t", name, "-o", "cat >> #{Shellwords.escape(fifo.to_s)}")
       launch_claude(name, model) if provider.to_s == "claude-cli"
       { tmux_session_name: name, fifo: fifo.to_s, profile_slug: profile_slug.to_s }
     end
 
     def send_keys(assignment_id:, data:, **)
       aid = coerce_assignment_id(assignment_id)
-      run!("tmux", "send-keys", "-t", name_for(aid), "-l", data.to_s)
+      run!(*TMUX_ARGV, "send-keys", "-t", name_for(aid), "-l", data.to_s)
       { ok: true }
     end
 
     def close(assignment_id:, **)
       aid  = coerce_assignment_id(assignment_id)
       name = name_for(aid)
-      out, status = Open3.capture2e("tmux", "kill-session", "-t", name)
+      out, status = Open3.capture2e(*TMUX_ARGV, "kill-session", "-t", name)
       FileUtils.rm_f(fifo_path(aid).to_s)
       # End-state, not error-string: see TmuxBridge#close for rationale.
       if session_alive?(name)
@@ -472,18 +486,24 @@ module AgentsSupervisor
       # Each argv element is shell-quoted so an admin-set model alias that
       # happens to contain shell metacharacters can't escape the launch line.
       def launch_claude(name, model)
+        # --dangerously-skip-permissions bypasses the CLI's per-directory
+        # workspace-trust prompt (which a headless tmux worker cannot answer)
+        # along with other one-time confirmations. Paired with
+        # --permission-mode acceptEdits the worker can operate fully
+        # autonomously — the design intent for a swarm worker pane.
         argv = [
           "claude",
           "--model", (model.to_s.presence || "sonnet"),
-          "--permission-mode", "acceptEdits"
+          "--permission-mode", "acceptEdits",
+          "--dangerously-skip-permissions"
         ]
         # -l (literal mode) prevents tmux from reinterpreting strings like
         # "Enter" as key names; we append a real newline to trigger the shell.
-        run!("tmux", "send-keys", "-t", name, "-l", argv.shelljoin + "\n")
+        run!(*TMUX_ARGV, "send-keys", "-t", name, "-l", argv.shelljoin + "\n")
       end
 
       def session_alive?(name)
-        _out, status = Open3.capture2e("tmux", "has-session", "-t", name)
+        _out, status = Open3.capture2e(*TMUX_ARGV, "has-session", "-t", name)
         status.success?
       end
 

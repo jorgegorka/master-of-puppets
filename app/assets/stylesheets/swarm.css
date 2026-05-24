@@ -583,6 +583,17 @@
     border-color: var(--color-signal);
     background: var(--color-canvas);
   }
+  .swarm-form__help {
+    font-family: var(--font-mono);
+    font-size:   var(--text-micro);
+    color:       var(--color-ink-mute);
+    line-height: 1.5;
+  }
+  .swarm-form__help code {
+    font-family: inherit;
+    background:  transparent;
+    color:       var(--color-ink);
+  }
   .swarm-form__field--inline {
     flex-direction: row;
     align-items: center;

@@ -11,6 +11,43 @@
       </span>
     <% end %>
 
+    <% if Current.project %>
+      <button type="button"
+              class="navbar__project"
+              popovertarget="navbar-project"
+              aria-label="Switch project">
+        <span class="navbar__project-label">Project</span>
+        <span class="navbar__project-name"><%= Current.project.name %></span>
+        <svg class="navbar__project-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6"/>
+        </svg>
+      </button>
+
+      <div id="navbar-project" popover class="navbar__identity-menu navbar__project-menu">
+        <div class="navbar__identity-header">
+          <div class="flex flex-column gap-quarter">
+            <span class="navbar__identity-full"><%= Current.project.name %></span>
+            <span class="navbar__identity-role"><%= Current.project.working_directory %></span>
+          </div>
+        </div>
+        <ul class="navbar__identity-list">
+          <% Current.user.projects.order(default: :desc, created_at: :asc).each do |project| %>
+            <% if project.id == Current.project.id %>
+              <li><span class="navbar__identity-link navbar__identity-link--active"><%= project.name %></span></li>
+            <% else %>
+              <li>
+                <%= button_to project.name, project_switch_path(project), method: :post,
+                              form: { class: "navbar__project-switch-form" },
+                              class: "navbar__identity-link" %>
+              </li>
+            <% end %>
+          <% end %>
+        </ul>
+        <%= link_to "Manage projects", projects_path, class: "navbar__identity-link" %>
+      </div>
+    <% end %>
+
     <nav class="navbar__nav" aria-label="Primary">
       <ul class="navbar__links">
         <li><%= link_to "Chat",      chat_sessions_path,  class: nav_link_class("chat_sessions", "messages") %></li>

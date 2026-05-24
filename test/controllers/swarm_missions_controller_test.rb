@@ -21,6 +21,21 @@ class SwarmMissionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal users(:one), mission.created_by, "created_by default should fire from Current.user"
   end
 
+  test "create stores working_directory when provided" do
+    post swarm_missions_path,
+         params: { swarm_mission: { title: "M", goal: "G", mode: "auto",
+                                    working_directory: Rails.root.to_s } }
+    mission = SwarmMission.order(:id).last
+    assert_equal Rails.root.to_s, mission.working_directory
+  end
+
+  test "create re-renders new when working_directory is invalid" do
+    post swarm_missions_path,
+         params: { swarm_mission: { title: "M", goal: "G", mode: "auto",
+                                    working_directory: "tmp/relative" } }
+    assert_response :unprocessable_entity
+  end
+
   test "show returns 404 for missions owned by another user" do
     # users(:two) added in Task 6.0 Step 4 specifically for cross-tenancy tests.
     mission = SwarmMission.create!(user: users(:two), created_by: users(:two), title: "X", goal: "Y")

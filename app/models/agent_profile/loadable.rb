@@ -21,7 +21,6 @@ module AgentProfile::Loadable
             provider:     entry.fetch("provider"),
             specialties:  Array(entry["specialties"]),
             avoid_tasks:  Array(entry["avoid_tasks"]),
-            cwd:          entry.fetch("cwd"),
             enabled:      entry.fetch("enabled", true),
             body_digest:  digest
           )

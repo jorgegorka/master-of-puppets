@@ -11,7 +11,7 @@ class Swarm::TmuxBridgeTest < ActiveSupport::TestCase
     )
   end
 
-  test "spawn_worker calls swarm.spawn_worker with hardened cwd + profile metadata" do
+  test "spawn_worker forwards the mission's effective working directory + profile metadata" do
     captured = nil
     assignment = @assignment
     with_singleton_method(AgentsSupervisor::Client, :call, ->(method, params = {}, **) {
@@ -27,18 +27,20 @@ class Swarm::TmuxBridgeTest < ActiveSupport::TestCase
     assert_equal "backend",      params[:profile_slug]
     assert_equal 120,            params[:cols]
     assert_equal 40,             params[:rows]
-    # cwd should resolve under MOP_HOME, not be the raw "agents/backend"
-    assert params[:cwd].start_with?(Rails.application.config.x.mop_home.to_s),
-      "expected cwd to be under MOP_HOME, got #{params[:cwd]}"
+    assert_equal @assignment.swarm_mission.effective_working_directory, params[:cwd]
   end
 
-  test "spawn_worker raises WorkspacePath::EscapeAttempt for traversal probes" do
-    @assignment.agent_profile.update!(cwd: "../../etc")
-    with_singleton_method(AgentsSupervisor::Client, :call, ->(*, **) { fail "should not reach supervisor" }) do
-      assert_raises WorkspacePath::EscapeAttempt do
-        Swarm::TmuxBridge.spawn_worker(@assignment)
-      end
+  test "spawn_worker forwards explicit mission working_directory when set" do
+    @assignment.swarm_mission.update!(working_directory: Rails.root.to_s)
+    captured = nil
+    assignment = @assignment
+    with_singleton_method(AgentsSupervisor::Client, :call, ->(method, params = {}, **) {
+      captured = [ method, params ]
+      { "tmux_session_name" => "mop-swarm-#{assignment.id}", "fifo" => "/tmp/x.fifo" }
+    }) do
+      Swarm::TmuxBridge.spawn_worker(@assignment)
     end
+    assert_equal Rails.root.to_s, captured[1][:cwd]
   end
 
   test "send_keys forwards to swarm.send_keys" do

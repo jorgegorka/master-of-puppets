@@ -7,7 +7,6 @@ backend:
   specialties:
     - Rails
   avoid_tasks: []
-  cwd: agents/backend
   status: 2
   enabled: true
 
@@ -20,6 +19,5 @@ frontend:
   specialties:
     - Stimulus
   avoid_tasks: []
-  cwd: agents/frontend
   status: 2
   enabled: true

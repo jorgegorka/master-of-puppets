@@ -1,5 +1,6 @@
 class ScheduledJob < ApplicationRecord
   include Eventable
+  include HasProject
   include ScheduledJob::Pausable
   include ScheduledJob::Runnable
 

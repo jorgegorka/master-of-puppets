@@ -164,7 +164,7 @@
               <%= render "mcp_status", mcp_servers: @dashboard.mcp_servers %>
             <% end %>
             <% if @dashboard.incidents.any? %>
-              <section class="dashboard__section dashboard__section--quiet">
+              <section id="dashboard-incidents" class="dashboard__section dashboard__section--quiet">
                 <header class="dashboard__section-head">
                   <h3 class="dashboard__section-title">Incidents</h3>
                   <span class="dashboard__section-meta">Last <%= @dashboard.incidents.size %></span>

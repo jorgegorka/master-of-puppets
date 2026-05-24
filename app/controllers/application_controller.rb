@@ -7,6 +7,7 @@ class ApplicationController < ActionController::Base
 
   before_action :set_current
   before_action :require_sign_in
+  before_action :set_current_project
 
   private
 
@@ -30,6 +31,20 @@ class ApplicationController < ActionController::Base
     return if Current.user
 
     redirect_to new_session_path
+  end
+
+  # `Current.project` joins `Current.user` on the tenancy spine. Picked from
+  # the session cookie when available and validated as belonging to the
+  # signed-in user; falls back to the user's default project. The lambda
+  # default on `HasProject` reads this when new records are created without
+  # an explicit `project:` argument.
+  def set_current_project
+    return unless Current.user
+
+    selected = if (id = session[:project_id])
+      Current.user.projects.find_by(id: id)
+    end
+    Current.project = selected || Current.user.default_project
   end
 
   # Subclasses opt-in with `before_action :require_admin`. The User#role

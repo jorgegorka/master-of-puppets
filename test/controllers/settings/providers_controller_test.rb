@@ -73,7 +73,12 @@ class Settings::ProvidersControllerTest < ActionDispatch::IntegrationTest
       get settings_providers_path
     end
     assert_response :success
-    assert_match(/Ollama detected/, response.body)
+    # `.ollama-banner` is the structural marker — the rendered copy
+    # ("Ollama running at <url>") is what users see when the probe finds
+    # a reachable host. Assert on the class so future copy changes don't
+    # break the test, and on Enable Ollama so we know the CTA is wired.
+    assert_select "section.ollama-banner"
+    assert_match(/Ollama running at/, response.body)
     assert_match(/Enable Ollama/, response.body)
   end
 
@@ -88,7 +93,7 @@ class Settings::ProvidersControllerTest < ActionDispatch::IntegrationTest
       get settings_providers_path
     end
     assert_response :success
-    refute_match(/Ollama detected/, response.body)
+    assert_select "section.ollama-banner", false
     refute_match(/Enable Ollama/, response.body)
   end
 
@@ -98,6 +103,6 @@ class Settings::ProvidersControllerTest < ActionDispatch::IntegrationTest
       get settings_providers_path
     end
     assert_response :success
-    refute_match(/Ollama detected/, response.body)
+    assert_select "section.ollama-banner", false
   end
 end

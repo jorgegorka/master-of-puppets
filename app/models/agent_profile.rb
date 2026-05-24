@@ -9,7 +9,7 @@ class AgentProfile < ApplicationRecord
 
   validates :slug, presence: true, uniqueness: true,
             format: { with: /\A[a-z0-9][a-z0-9_-]{0,63}\z/ }
-  validates :display_name, :role, :model, :provider, :cwd, presence: true
+  validates :display_name, :role, :model, :provider, presence: true
 
   scope :enabled,  -> { where(enabled: true) }
   scope :disabled, -> { where(enabled: false) }

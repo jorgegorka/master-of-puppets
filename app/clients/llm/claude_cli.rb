@@ -82,7 +82,17 @@ module Llm
         env
       end
 
+      # When the chat is tied to a project (which it always should be
+      # post-projects-rollout) the CLI starts inside the project's actual
+      # working directory — so `Bash` / `Read` / `Write` operate on the
+      # user's real codebase. The per-chat sandbox under
+      # `${MOP_HOME}/workspaces/chat-<id>/` remains the fallback for
+      # contexts that lack a project (notably one-off integration tests).
       def ensure_session_cwd(session_context)
+        if (pwd = session_context[:project_working_directory].presence) && File.directory?(pwd)
+          return pwd
+        end
+
         key = session_context[:chat_session_id].presence || "anon-#{Process.pid}"
         dir = @workspace_root.join("chat-#{key}")
         FileUtils.mkdir_p(dir)

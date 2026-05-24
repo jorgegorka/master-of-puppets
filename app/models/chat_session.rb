@@ -1,5 +1,6 @@
 class ChatSession < ApplicationRecord
   include Eventable
+  include HasProject
   include Archivable
   include Pinnable
   include Forkable
