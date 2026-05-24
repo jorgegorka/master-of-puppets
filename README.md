@@ -4,13 +4,14 @@ A self-hosted LLM chat and agent orchestration platform built on Rails 8.1.
 
 Master of Puppets (MoP) is a single-Rails-process + sidecar-supervisor application that lets a technical operator run real multi-agent LLM work — multi-turn chat with tool use, cron-scheduled prompts, multi-agent "swarm" missions, tmux-backed terminals, MCP tool calls, and per-user skill packs — without renting any of it from a vendor. Everything lives on disk in a workspace you own; the database is SQLite; the queue, cache, and pub-sub are all `solid_*` gems on the same SQLite cluster. No Redis, no Node bundler, no external services other than the LLM provider(s) you choose to talk to.
 
-It is single-user by default (the first account to register becomes the bootstrap admin), but the data model is multi-tenant from the ground up.
+It is single-user by default (the first account to register becomes the bootstrap admin), but the data model is multi-tenant from the ground up — `Current.user` for ownership, `Current.project` for the working-directory the operator is acting on.
 
 ## What it does
 
+- **Projects** — every chat, scheduled job, swarm mission, and terminal belongs to a `Project`, which pins a working directory on disk. Switch projects from the navbar and the next chat's `run_shell`, the next mission's tmux workers, and the next terminal all land in the project's `working_directory`. A default project is auto-created for each user on first sign-in; add more from `/projects` to juggle several codebases without a re-login.
 - **Chat** — multi-turn LLM conversations with streaming responses, internal tools, MCP tools, and per-user skill packs that inject SKILL.md content + tools into the prompt. Fork from any assistant message; export the conversation to Markdown or JSON.
 - **Scheduled Jobs** — cron prompts that run on the LLM on a recurring schedule. Each execution records a `JobRun` with cost, latency, and output, so a scheduled prompt is a first-class artifact reviewable later from the dashboard.
-- **Swarm** — give the system a goal; it decomposes the goal into `SwarmAssignment`s and dispatches each to an `AgentProfile` running in its own tmux worker. A live kanban tracks progress. Auto-mode advances the mission on a recurring orchestrator tick; manual-mode advances on a keystroke.
+- **Swarm** — give the system a goal; it decomposes the goal into `SwarmAssignment`s and dispatches each to an `AgentProfile` running in its own tmux worker rooted in the active project's directory. A live kanban tracks progress. Auto-mode advances the mission on a recurring orchestrator tick; manual-mode advances on a keystroke.
 - **Skills** — Markdown `SKILL.md` files on disk, indexed in SQLite FTS, installable and enableable per user. A skill can declare LLM tools that get merged into the chat tool list when enabled.
 - **Memory** — Markdown notes under `${MOP_HOME}/memory/`, FTS-indexed, hot-reloaded the instant a file changes on disk. The `MEMORY.md` index is always loaded into context.
 - **Terminals** — tmux-backed PTY sessions piped to ActionCable for live in-browser interaction. Sessions persist across reloads; an admin-only `run_shell` tool lets chat drive bounded commands.
@@ -20,8 +21,9 @@ It is single-user by default (the first account to register becomes the bootstra
 
 ### Example workflows
 
+- **Switch codebases without switching tabs.** Add a second project at `/projects` pointing at another repo on disk, flip to it from the navbar dropdown, and the same chat / jobs / swarm UI now operates on that codebase — `run_shell` lands there, swarm workers spawn there, terminals open there.
 - **Morning digest, automatic.** A scheduled job runs at 09:00 every weekday, calls a `git log` tool and a Linear MCP tool, and summarizes both into a short report. Open the dashboard, read the latest run, drill into the `JobRun` for cost and latency.
-- **Decompose, dispatch, intervene.** Open `/swarm/missions/new` and type a goal ("Audit the auth module and draft a migration plan"). MoP decomposes it into assignments, dispatches each to an agent profile running in tmux, and shows them progressing on a kanban. Pause, edit, or take over any card without leaving the page.
+- **Decompose, dispatch, intervene.** Open `/swarm/missions/new` and type a goal ("Audit the auth module and draft a migration plan"). MoP decomposes it into assignments, dispatches each to an agent profile running in tmux rooted in the active project, and shows them progressing on a kanban. Pause, edit, or take over any card without leaving the page.
 - **Drop-in OpenAI replacement.** Point any OpenAI-SDK client at `https://your-mop-host/v1` with a MoP API token. Requests route through your configured Anthropic / OpenAI / Ollama backend with your skills and tools active, and every call lands in your usage ledger.
 - **A skill that ships in seconds.** Write a `SKILL.md` under `${MOP_HOME}/skills/my-skill/` and save it. The watcher reindexes within a second; the skill appears in the install list, and once enabled, its tools are live on the next chat turn — no rebuild, no restart.
 - **Long-running terminal at hand.** Open a terminal in the browser, attach to a persistent tmux session running on the server, and keep it alive across tabs and reloads.
@@ -31,7 +33,7 @@ It is single-user by default (the first account to register becomes the bootstra
 - **Self-hosted, with the workspace on disk.** Skills, memory, profiles, and artifacts live as plain files under `${MOP_HOME}`. Edit them in any editor; version them in any repo. No vendor account on the agent layer.
 - **Auditable.** Every action emits an `Event`; every LLM call records tokens and cost. Nothing happens off the books.
 - **One process, one sidecar.** No Redis, no Node bundler, no microservices. `bin/dev` runs the whole stack on a laptop; Kamal ships the same three roles in production.
-- **Multi-tenant from the model layer up.** Bootstrap as a single user today; add users tomorrow without a rewrite. `Current.user` scoping is automatic.
+- **Multi-tenant from the model layer up.** Bootstrap as a single user today; add users tomorrow without a rewrite. `Current.user` scopes ownership; `Current.project` scopes the working directory. Both are picked up automatically by lambda defaults on `belongs_to`.
 - **Provider-agnostic.** Anthropic, OpenAI, and Ollama sit behind one adapter interface. Switch the model on a chat without touching the prompt.
 - **Keyboard-first.** `⌘K` reaches every surface; hover-only functionality is treated as a bug.
 
@@ -62,6 +64,7 @@ The product surface is described in [`PRODUCT.md`](PRODUCT.md) and the visual de
 │  ├── memory/    Markdown notes, FTS-indexed              │
 │  ├── skills/    SKILL.md files, FTS-indexed              │
 │  ├── profiles/  Agent profiles authored on disk          │
+│  ├── projects/  Optional per-project scratch dirs        │
 │  ├── artifacts/ Run outputs                              │
 │  └── logs/                                               │
 └──────────────────────────────────────────────────────────┘
@@ -73,7 +76,7 @@ The product surface is described in [`PRODUCT.md`](PRODUCT.md) and the visual de
 - **Sidecar supervisor for things Rails can't safely own.** `bin/agents_supervisor` owns the tmux bridges, the bounded `shell.run` implementation, and the file watchers. Rails talks to it over a UNIX socket using line-delimited JSON-RPC 2.0; every value flowing into a tmux argv passes through `Integer(...)` at a single chokepoint.
 - **LLM provider abstraction.** `Llm::Client.for(provider:)` returns an adapter (Anthropic / OpenAI / Ollama) that implements one streaming interface. Tests stub at this boundary — never against a live API, never via VCR.
 - **Message advance loop.** `Message::Streamable#advance!` streams from the model, executes any emitted tool calls (internal + MCP + skill-provided), appends tool results, and recurses up to a bounded depth.
-- **Multi-tenancy via `Current`.** `Current.user` is set per request; models lean on `belongs_to :user, default: -> { Current.user }` so user scoping happens automatically.
+- **Multi-tenancy via `Current`.** `Current.user` and `Current.project` are set per request; models lean on `belongs_to :user, default: -> { Current.user }` and a `HasProject` concern (`belongs_to :project, default: -> { Current.project }`) so user + project scoping happens automatically. `Project#working_directory` is the cwd `run_shell` runs in and the directory swarm tmux workers spawn from.
 - **Background jobs as `_now` / `_later` pairs.** Every domain method that can run in the background is exposed twice — once synchronous, once enqueueing — so tests can drive them inline.
 - **RESTful nesting, never custom action routes.** Pause / start / archive / cancel are modeled as singular sub-resources with `create` / `destroy`.
 
@@ -95,7 +98,7 @@ bin/setup --skip-server
 bin/dev
 ```
 
-Then open <http://localhost:3000>, register the first account (it becomes the bootstrap admin), add a Provider Config with your LLM API key, and start a chat.
+Then open <http://localhost:3000>, register the first account (it becomes the bootstrap admin), add a Provider Config with your LLM API key, and start a chat. A default project pinned to the repo root is created for you on first sign-in; add more from `/projects` if you want to run MoP against other codebases.
 
 To reset everything (drop databases, re-seed, copy seed skills into `${MOP_HOME}/skills/`):
 
