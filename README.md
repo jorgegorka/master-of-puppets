@@ -1,5 +1,7 @@
 # Master of Puppets
 
+_I'm pulling your strings_
+
 A self-hosted LLM chat and agent orchestration platform built on Rails 8.1.
 
 Master of Puppets (MoP) is a single-Rails-process + sidecar-supervisor application that lets a technical operator run real multi-agent LLM work — multi-turn chat with tool use, cron-scheduled prompts, multi-agent "swarm" missions, tmux-backed terminals, MCP tool calls, and per-user skill packs — without renting any of it from a vendor. Everything lives on disk in a workspace you own; the database is SQLite; the queue, cache, and pub-sub are all `solid_*` gems on the same SQLite cluster. No Redis, no Node bundler, no external services other than the LLM provider(s) you choose to talk to.

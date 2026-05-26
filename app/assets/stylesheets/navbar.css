@@ -143,6 +143,20 @@
     font-style: italic;
   }
 
+  .navbar__tagline {
+    margin-inline-start: 1.1ch;
+    padding-inline-start: 1.1ch;
+    border-inline-start: 1px solid var(--color-steel-soft);
+    color: var(--color-ink-mute);
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: var(--tracking-tight);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
   /* ---------- Primary nav ---------- */
   .navbar__nav {
     min-inline-size: 0;
@@ -618,6 +632,7 @@
     .navbar__identity-name { display: none; }
     .navbar__identity    { padding-inline-end: 0.45rem; }
     .navbar__ticker-item:nth-of-type(n+3) { display: none; }
+    .navbar__tagline     { display: none; }
   }
 
   @media (max-width: 56rem) {
