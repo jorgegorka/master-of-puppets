@@ -19,15 +19,29 @@ class SupervisorV3Test < ActiveSupport::TestCase
     # evict every other worker's swarm sessions and produce flaky
     # "internal error" responses on unrelated send_keys/close_worker calls.
     @tmux_socket = "mop-v3-#{suffix}"
+    # Per-test stub-bin directory: tests that exercise the claude-cli
+    # readiness wait drop a fake `claude` script here and prepend the
+    # directory to the supervisor's PATH.
+    @stub_bin = Rails.root.join("tmp/test_stub_bin_v3_#{suffix}")
     FileUtils.rm_f(@socket)
     FileUtils.mkdir_p(@mop_home.join("memory"))
     FileUtils.mkdir_p(@mop_home.join("skills"))
+    FileUtils.mkdir_p(@stub_bin)
 
     env = {
-      "MOP_SUPERVISOR_SOCKET" => @socket.to_s,
-      "MOP_HOME"              => @mop_home.to_s,
-      "MOP_TMUX_SOCKET"       => @tmux_socket,
-      "RAILS_ENV"             => Rails.env
+      "MOP_SUPERVISOR_SOCKET"    => @socket.to_s,
+      "MOP_HOME"                 => @mop_home.to_s,
+      "MOP_TMUX_SOCKET"          => @tmux_socket,
+      "RAILS_ENV"                => Rails.env,
+      # Absolute-path override avoids zsh/login-shell rc files resetting
+      # PATH inside the tmux-spawned worker shell and silently routing the
+      # readiness-wait tests to the host's real `claude` binary.
+      "MOP_CLAUDE_BINARY"        => @stub_bin.join("claude").to_s,
+      # Short timeouts keep the readiness-wait tests fast without bleeding
+      # default values into the rest of the supervisor's RPC behaviour.
+      "MOP_CLAUDE_READY_TIMEOUT" => "2",
+      "MOP_CLAUDE_READY_POLL"    => "0.05",
+      "MOP_CLAUDE_READY_GRACE"   => "0.05"
     }
     @pid = Process.spawn(env, Rails.root.join("bin/agents_supervisor").to_s, out: File::NULL, err: File::NULL)
 
@@ -53,6 +67,7 @@ class SupervisorV3Test < ActiveSupport::TestCase
     Process.wait(@pid) rescue nil
     FileUtils.rm_f(@socket)
     FileUtils.rm_rf(@mop_home)
+    FileUtils.rm_rf(@stub_bin)
   end
 
   test "swarm.spawn_worker creates a mop-swarm-<id> tmux session and returns fifo" do
@@ -121,11 +136,89 @@ class SupervisorV3Test < ActiveSupport::TestCase
     rpc(method: "swarm.close_worker", params: { assignment_id: id }, timeout: 5)
   end
 
+  test "swarm.ensure_pipe re-attaches pipe-pane after the forwarder dies" do
+    id = unique_assignment_id
+    rpc(method: "swarm.spawn_worker",
+        params: { assignment_id: id, profile_slug: "test", cwd: @mop_home.to_s, cols: 80, rows: 24 },
+        timeout: 5)
+
+    # Force the forwarder down: `pipe-pane` with no command toggles it off,
+    # mirroring what happens when the Rails-side FIFO reader closes and the
+    # upstream `cat` exits on SIGPIPE.
+    system("tmux -L #{@tmux_socket} pipe-pane -t mop-swarm-#{id} 2>/dev/null")
+    before = `tmux -L #{@tmux_socket} display-message -p -t mop-swarm-#{id} '\#{pane_pipe}'`.strip
+    assert_equal "0", before, "precondition: pipe-pane is off after manual toggle"
+
+    response = rpc(method: "swarm.ensure_pipe", params: { assignment_id: id }, timeout: 5)
+    assert response.dig("result", "ok"), "ensure_pipe should report ok=true, got #{response.inspect}"
+
+    after = `tmux -L #{@tmux_socket} display-message -p -t mop-swarm-#{id} '\#{pane_pipe}'`.strip
+    assert_equal "1", after, "ensure_pipe must re-attach the forwarder so pane_pipe goes back to 1"
+
+    rpc(method: "swarm.close_worker", params: { assignment_id: id }, timeout: 5)
+  end
+
+  test "spawn_worker with provider=claude-cli waits for the readiness banner before returning" do
+    write_claude_stub("#!/bin/sh\nprintf 'Claude Code v0.0-test\\n'\nexec sleep 60\n")
+    id = unique_assignment_id
+
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    response = rpc(method: "swarm.spawn_worker",
+                   params: { assignment_id: id, profile_slug: "test",
+                             cwd: @mop_home.to_s, cols: 80, rows: 24,
+                             provider: "claude-cli", model: "sonnet" },
+                   timeout: 10)
+    elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+    assert response.dig("result", "tmux_session_name"), "spawn_worker should have returned ok, got #{response.inspect}"
+    # Banner-print + 50ms grace dominates; ensure we actually waited for it
+    # (i.e. the call didn't return before the stub printed "Claude Code v").
+    assert elapsed >= 0.05, "spawn_worker returned too quickly (#{elapsed}s) — readiness wait likely skipped"
+    assert elapsed < 5, "spawn_worker took #{elapsed}s — banner detection took longer than expected"
+
+    rpc(method: "swarm.close_worker", params: { assignment_id: id }, timeout: 5)
+  end
+
+  test "spawn_worker with provider=claude-cli reports error and cleans up when the banner never appears" do
+    write_claude_stub("#!/bin/sh\nexec sleep 60\n")
+    id = unique_assignment_id
+
+    response = rpc(method: "swarm.spawn_worker",
+                   params: { assignment_id: id, profile_slug: "test",
+                             cwd: @mop_home.to_s, cols: 80, rows: 24,
+                             provider: "claude-cli", model: "sonnet" },
+                   timeout: 10)
+    refute_nil response["error"], "spawn_worker should have returned an error, got #{response.inspect}"
+
+    # The half-spawned tmux session and FIFO must be cleaned up — leaving
+    # them behind would jam re-dispatch (new-session would fail on the
+    # duplicate name) and leak a writer-blocked `cat` per failed attempt.
+    has_session = system("tmux -L #{@tmux_socket} has-session -t mop-swarm-#{id} 2>/dev/null")
+    refute has_session, "tmux session mop-swarm-#{id} should have been killed after readiness timeout"
+    refute File.exist?(Rails.root.join("tmp/sockets/swarm-#{id}.fifo")),
+      "FIFO for failed assignment should have been removed"
+  end
+
+  test "swarm.ensure_pipe reports session missing instead of raising when the worker is gone" do
+    id = unique_assignment_id
+    # Never spawned — the tmux session for this id does not exist.
+    response = rpc(method: "swarm.ensure_pipe", params: { assignment_id: id }, timeout: 5)
+    refute_nil response["result"], "ensure_pipe must not raise — got #{response.inspect}"
+    assert_equal false,             response.dig("result", "ok")
+    assert_equal "session missing", response.dig("result", "reason")
+  end
+
   private
     def unique_assignment_id
       id = "#{Process.pid}#{rand(10_000)}".to_i
       @spawned_assignment_ids << id
       id
+    end
+
+    def write_claude_stub(script)
+      path = @stub_bin.join("claude")
+      File.write(path, script)
+      File.chmod(0o755, path)
     end
 
     def rpc(method:, params: {}, id: 1, timeout: 2)

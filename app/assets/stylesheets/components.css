@@ -164,7 +164,7 @@
   .btn--primary:hover {
     --btn-background:   var(--color-signal-deep);
     --btn-border-color: var(--color-signal-deep);
-    color: var(--color-canvas);
+    color: var(--color-signal-ink);
   }
 
   .btn--ghost,

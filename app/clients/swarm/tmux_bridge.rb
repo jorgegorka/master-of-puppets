@@ -26,8 +26,19 @@ module Swarm
       )
     end
 
-    def self.send_keys(assignment, data)
-      AgentsSupervisor::Client.call("swarm.send_keys", { assignment_id: assignment.id, data: data })
+    def self.send_keys(assignment, data, submit: false)
+      AgentsSupervisor::Client.call(
+        "swarm.send_keys",
+        { assignment_id: assignment.id, data: data, submit: submit }
+      )
+    end
+
+    # Idempotent re-arm of the pane → FIFO forwarder. Safe to call every
+    # tick: tmux's `pipe-pane -o` is a no-op when a pipe is already active
+    # and reopens it when (e.g.) a Puma restart killed the previous reader
+    # and the upstream `cat` exited on SIGPIPE.
+    def self.ensure_pipe(assignment)
+      AgentsSupervisor::Client.call("swarm.ensure_pipe", { assignment_id: assignment.id })
     end
 
     def self.close_worker(assignment)

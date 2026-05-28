@@ -607,7 +607,7 @@
   .chat-composer__send:hover {
     background: var(--color-signal-deep);
     border-color: var(--color-signal-deep);
-    color: var(--color-canvas);
+    color: var(--color-signal-ink);
   }
   .chat-composer__send:active { transform: translateY(1px); }
 

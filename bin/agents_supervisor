@@ -417,6 +417,22 @@ module AgentsSupervisor
   class SwarmTmuxBridge
     FIFO_DIR = Rails.root.join("tmp/sockets")
 
+    # Readiness gating for the claude-cli provider. Tuned for typical
+    # Node.js boot times (1–3s); the 30s ceiling tolerates a cold npm
+    # cache or a slow filesystem without permanently jamming dispatch.
+    # CLAUDE_READY_BANNER is the version line Claude Code prints right
+    # after the Ink renderer takes over the pane; everything that runs
+    # after it is the React/Ink scene graph mounting, which is what the
+    # CLAUDE_READY_GRACE wait covers. CLAUDE_BINARY lets ops point at a
+    # non-standard install (and tests at a stub) without rebuilding the
+    # supervisor — the path is shell-quoted at the send-keys site so a
+    # path with spaces or quotes stays a single argv element.
+    CLAUDE_BINARY        = ENV.fetch("MOP_CLAUDE_BINARY", "claude")
+    CLAUDE_READY_BANNER  = "Claude Code v"
+    CLAUDE_READY_TIMEOUT = Float(ENV.fetch("MOP_CLAUDE_READY_TIMEOUT", 30))
+    CLAUDE_READY_POLL    = Float(ENV.fetch("MOP_CLAUDE_READY_POLL", 0.1))
+    CLAUDE_READY_GRACE   = Float(ENV.fetch("MOP_CLAUDE_READY_GRACE", 0.5))
+
     def initialize
       FileUtils.mkdir_p(FIFO_DIR)
     end
@@ -441,13 +457,52 @@ module AgentsSupervisor
       # built from a coerced Integer assignment_id and Shellwords.escape'd,
       # so a malicious JSON-RPC client can't smuggle shell metacharacters.
       run!(*TMUX_ARGV, "pipe-pane", "-t", name, "-o", "cat >> #{Shellwords.escape(fifo.to_s)}")
-      launch_claude(name, model) if provider.to_s == "claude-cli"
+      begin
+        launch_claude(name, model) if provider.to_s == "claude-cli"
+      rescue
+        # Readiness wait (or claude itself) failed: the worker is half-
+        # spawned. Kill the tmux session before re-raising so Rails sees a
+        # clean failure and can re-dispatch — otherwise a stuck pane and a
+        # stuck FIFO survive every retry attempt forever.
+        Open3.capture2e(*TMUX_ARGV, "kill-session", "-t", name) rescue nil
+        FileUtils.rm_f(fifo.to_s)
+        raise
+      end
       { tmux_session_name: name, fifo: fifo.to_s, profile_slug: profile_slug.to_s }
     end
 
-    def send_keys(assignment_id:, data:, **)
-      aid = coerce_assignment_id(assignment_id)
-      run!(*TMUX_ARGV, "send-keys", "-t", name_for(aid), "-l", data.to_s)
+    def send_keys(assignment_id:, data:, submit: false, **)
+      aid  = coerce_assignment_id(assignment_id)
+      name = name_for(aid)
+      run!(*TMUX_ARGV, "send-keys", "-t", name, "-l", data.to_s) unless data.to_s.empty?
+      # Two writes, not one: an Ink-based TUI (Claude Code) treats a CR
+      # embedded in a literal-mode bulk write as a soft newline inside the
+      # input editor, not a submit. Issuing `send-keys ... Enter` as a
+      # separate tmux call delivers Enter as a discrete keystroke event,
+      # which the TUI's input layer recognises as "submit".
+      run!(*TMUX_ARGV, "send-keys", "-t", name, "Enter") if submit
+      { ok: true }
+    end
+
+    # Idempotently (re)attach the pipe-pane → FIFO forwarder. tmux's `-o`
+    # flag means: open a new pipe only when none is currently active, so
+    # calling this every orchestrator tick is cheap when the pipe is up
+    # and self-healing when it's down. The pipe goes down whenever the
+    # Rails-side FIFO reader dies (Puma restart, OutputBuffer#close) —
+    # `cat` then takes SIGPIPE on its next write and exits, leaving the
+    # pane alive but producing no observable output. Without this method,
+    # the only recovery is closing and re-dispatching the worker.
+    def ensure_pipe(assignment_id:, **)
+      aid  = coerce_assignment_id(assignment_id)
+      name = name_for(aid)
+      return { ok: false, reason: "session missing" } unless session_alive?(name)
+
+      fifo = fifo_path(aid)
+      unless fifo.exist?
+        File.mkfifo(fifo.to_s)
+        File.chmod(0o600, fifo.to_s)
+      end
+      run!(*TMUX_ARGV, "pipe-pane", "-t", name, "-o", "cat >> #{Shellwords.escape(fifo.to_s)}")
       { ok: true }
     end
 
@@ -492,7 +547,7 @@ module AgentsSupervisor
         # --permission-mode acceptEdits the worker can operate fully
         # autonomously — the design intent for a swarm worker pane.
         argv = [
-          "claude",
+          CLAUDE_BINARY,
           "--model", (model.to_s.presence || "sonnet"),
           "--permission-mode", "acceptEdits",
           "--dangerously-skip-permissions"
@@ -500,6 +555,30 @@ module AgentsSupervisor
         # -l (literal mode) prevents tmux from reinterpreting strings like
         # "Enter" as key names; we append a real newline to trigger the shell.
         run!(*TMUX_ARGV, "send-keys", "-t", name, "-l", argv.shelljoin + "\n")
+        wait_for_claude_ready(name)
+      end
+
+      # Block until Claude Code's TUI has rendered its banner AND mounted
+      # its Ink input editor. Without this, the kickoff send_keys from
+      # SwarmAssignment#dispatch! races claude's boot — the prompt body
+      # lands in the parent shell (which echoes it line-by-line as "command
+      # not found"), and the discrete Enter keystroke we send to submit
+      # gets dropped because the editor's key handler isn't subscribed yet.
+      # Banner is the strongest readiness signal; we wait a short grace
+      # afterwards so the editor mounts before the next send_keys arrives.
+      def wait_for_claude_ready(name, timeout: CLAUDE_READY_TIMEOUT)
+        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+        loop do
+          pane, status = Open3.capture2e(*TMUX_ARGV, "capture-pane", "-t", name, "-p")
+          if status.success? && pane.include?(CLAUDE_READY_BANNER)
+            sleep CLAUDE_READY_GRACE
+            return true
+          end
+          if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+            raise "claude failed to become ready within #{timeout}s in session #{name}"
+          end
+          sleep CLAUDE_READY_POLL
+        end
       end
 
       def session_alive?(name)
@@ -581,6 +660,7 @@ handle_request = lambda do |request|
     when "terminal.capture"    then tmux.capture(**params)
     when "swarm.spawn_worker"  then swarm.create(**params)
     when "swarm.send_keys"     then swarm.send_keys(**params)
+    when "swarm.ensure_pipe"   then swarm.ensure_pipe(**params)
     when "swarm.close_worker"  then swarm.close(**params)
     when "shell.run"           then shell.run(**params)
     else

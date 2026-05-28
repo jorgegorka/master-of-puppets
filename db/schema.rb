@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_05_23_165635) do
+ActiveRecord::Schema[8.1].define(version: 2026_05_28_201649) do
   create_table "agent_profile_skills", force: :cascade do |t|
     t.integer "agent_profile_id", null: false
     t.datetime "created_at", null: false
@@ -304,6 +304,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_23_165635) do
     t.index ["slug"], name: "index_skills_on_slug", unique: true
   end
 
+# Could not dump table "sqlite_stat1" because of following StandardError
+#   Unknown type '' for column 'idx'
+
+
   create_table "swarm_assignments", force: :cascade do |t|
     t.integer "agent_profile_id", null: false
     t.text "block_reason"
@@ -318,6 +322,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_23_165635) do
     t.integer "swarm_mission_id", null: false
     t.text "task", null: false
     t.string "tmux_session_name"
+    t.text "transcript", default: "", null: false
     t.datetime "updated_at", null: false
     t.index ["agent_profile_id"], name: "index_swarm_assignments_on_agent_profile_id"
     t.index ["chat_session_id"], name: "index_swarm_assignments_on_chat_session_id"

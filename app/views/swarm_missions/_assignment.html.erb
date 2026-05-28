@@ -59,8 +59,8 @@
     <% end %>
   </details>
 
-  <details class="assignment__details">
+  <details class="assignment__details"<%= " open".html_safe if assignment.transcript.present? %>>
     <summary>Live output</summary>
-    <pre class="worker-output" data-assignment-id="<%= assignment.id %>"></pre>
+    <pre class="worker-output" data-assignment-id="<%= assignment.id %>"><%= assignment.transcript %></pre>
   </details>
 </article>

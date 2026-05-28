@@ -276,7 +276,7 @@
   :where(input[type="submit"]):hover {
     background:   var(--color-signal-deep);
     border-color: var(--color-signal-deep);
-    color:        var(--color-canvas);
+    color:        var(--color-signal-ink);
   }
 
   :focus-visible {

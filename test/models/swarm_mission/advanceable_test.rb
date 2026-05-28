@@ -133,6 +133,90 @@ class SwarmMission::AdvanceableTest < ActiveSupport::TestCase
     assert_predicate asg.reload, :completed?
   end
 
+  test "advance! flags stale running assignments with a SwarmEvent (one per stale window)" do
+    mission = swarm_missions(:alpha); mission.update!(state: :executing)
+    asg = nil
+
+    t0 = Time.current.change(usec: 0)
+    travel_to(t0) do
+      asg = SwarmAssignment.create!(swarm_mission: mission,
+                                    agent_profile: AgentProfile.find_by!(slug: "backend"),
+                                    task: "T", state: :running)
+    end
+
+    # 6 min later, no activity has happened → first stale flag.
+    travel_to(t0 + 6.minutes) do
+      assert_difference -> { SwarmEvent.where(kind: "stale").count }, 1 do
+        mission.advance!
+      end
+    end
+
+    # 7 min: still no activity since the last flag → no duplicate.
+    travel_to(t0 + 7.minutes) do
+      assert_no_difference -> { SwarmEvent.where(kind: "stale").count } do
+        mission.advance!
+      end
+    end
+
+    # 10 min: worker wakes up, transcript bumps updated_at past the flag.
+    travel_to(t0 + 10.minutes) do
+      asg.append_transcript!("fresh activity")
+    end
+
+    # 16 min: gone stale again on a fresh activity window → re-flag once.
+    travel_to(t0 + 16.minutes) do
+      assert_difference -> { SwarmEvent.where(kind: "stale").count }, 1 do
+        mission.advance!
+      end
+    end
+  end
+
+  test "advance! does not flag blocked assignments as stale (awaiting operator is its own signal)" do
+    mission = swarm_missions(:alpha); mission.update!(state: :executing)
+    asg = SwarmAssignment.create!(swarm_mission: mission,
+                                  agent_profile: AgentProfile.find_by!(slug: "backend"),
+                                  task: "T", state: :blocked, block_reason: "Need creds")
+    asg.update_columns(updated_at: 30.minutes.ago)
+
+    assert_no_difference -> { SwarmEvent.where(kind: "stale").count } do
+      mission.advance!
+    end
+  end
+
+  test "advance! recovers a :blocked mission to :executing once the last blocked assignment is cleared" do
+    mission = swarm_missions(:alpha); mission.update!(state: :blocked)
+    SwarmAssignment.create!(swarm_mission: mission,
+                            agent_profile: AgentProfile.find_by!(slug: "backend"),
+                            task: "T", state: :running) # was unblocked by an operator
+
+    with_singleton_method(Swarm::TmuxBridge, :spawn_worker, ->(_) { { tmux_session_name: "x", fifo: "/tmp/x" } }) do
+      with_singleton_method(Swarm::TmuxBridge, :send_keys, ->(_a, _d, **) { nil }) do
+        assert_difference -> { Event.where(action: "swarm_mission_resumed").count }, 1 do
+          mission.advance!
+        end
+      end
+    end
+
+    assert_predicate mission.reload, :executing?
+    assert_equal "executing", SwarmEvent.where(swarm_mission: mission, kind: "executing").last&.kind
+  end
+
+  test "advance! keeps mission :blocked while any assignment is still :blocked" do
+    mission = swarm_missions(:alpha); mission.update!(state: :blocked)
+    SwarmAssignment.create!(swarm_mission: mission,
+                            agent_profile: AgentProfile.find_by!(slug: "backend"),
+                            task: "still-blocked", state: :blocked, block_reason: "Need creds")
+    SwarmAssignment.create!(swarm_mission: mission,
+                            agent_profile: AgentProfile.find_by!(slug: "frontend"),
+                            task: "moved-on", state: :running)
+
+    assert_no_difference -> { Event.where(action: "swarm_mission_resumed").count } do
+      mission.advance!
+    end
+
+    assert_predicate mission.reload, :blocked?
+  end
+
   test ".advance_all_active processes every non-terminal mission" do
     m1 = swarm_missions(:alpha);     m1.update!(state: :executing)
     swarm_missions(:alpha_cancelled)  # already cancelled, will be filtered by .active

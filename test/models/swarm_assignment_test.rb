@@ -61,4 +61,51 @@ class SwarmAssignmentTest < ActiveSupport::TestCase
     )
     assert_equal "Build the model.  Use Y.", a.task
   end
+
+  test "append_transcript! concatenates chunks and bumps updated_at" do
+    a = SwarmAssignment.create!(
+      swarm_mission: swarm_missions(:alpha),
+      agent_profile: agent_profiles(:backend),
+      task: "T"
+    )
+    before = a.updated_at
+    travel 1.second do
+      a.append_transcript!("hello ")
+      a.append_transcript!("world")
+    end
+    a.reload
+    assert_equal "hello world", a.transcript
+    assert_operator a.updated_at, :>, before
+  end
+
+  test "append_transcript! is a no-op on empty/nil text" do
+    a = SwarmAssignment.create!(
+      swarm_mission: swarm_missions(:alpha),
+      agent_profile: agent_profiles(:backend),
+      task: "T"
+    )
+    a.append_transcript!("seed")
+    a.append_transcript!("")
+    a.append_transcript!(nil)
+    assert_equal "seed", a.reload.transcript
+  end
+
+  test "append_transcript! enforces last-N byte window without breaking UTF-8" do
+    a = SwarmAssignment.create!(
+      swarm_mission: swarm_missions(:alpha),
+      agent_profile: agent_profiles(:backend),
+      task: "T"
+    )
+    cap = SwarmAssignment::MAX_TRANSCRIPT_BYTES
+    a.append_transcript!("a" * (cap - 10))
+    # Multi-byte tail forces the byteslice to potentially cut a codepoint
+    # mid-sequence on the next push; scrub! in the model must repair it
+    # so the persisted string stays valid UTF-8.
+    a.append_transcript!("Ω" * 20)  # Ω = 2 bytes in UTF-8
+
+    transcript = a.reload.transcript
+    assert_operator transcript.bytesize, :<=, cap
+    assert transcript.valid_encoding?, "transcript should remain valid UTF-8 after the trim"
+    assert transcript.end_with?("Ω"), "newest bytes must be preserved (last-N window, not first-N)"
+  end
 end

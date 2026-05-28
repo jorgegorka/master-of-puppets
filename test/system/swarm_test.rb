@@ -15,7 +15,7 @@ class SwarmTest < ApplicationSystemTestCase
     # socket. `with_singleton_method` (from MethodStub) restores originals
     # automatically even on failure, so sibling tests aren't poisoned.
     spawn_stub = ->(a) { { tmux_session_name: "mop-swarm-#{a.id}", fifo: "/tmp/x" } }
-    keys_stub  = ->(_a, _d) { nil }
+    keys_stub  = ->(_a, _d, **) { nil }
     close_stub = ->(_a) { { ok: true } }
 
     with_singleton_method(Swarm::TmuxBridge, :spawn_worker, spawn_stub) do

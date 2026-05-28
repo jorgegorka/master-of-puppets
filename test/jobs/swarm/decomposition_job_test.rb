@@ -38,7 +38,7 @@ class Swarm::DecompositionJobTest < ActiveSupport::TestCase
         spawn_calls << a.id
         { tmux_session_name: "mop-swarm-#{a.id}", fifo: "/tmp/x" }
       }) do
-        with_singleton_method(Swarm::TmuxBridge, :send_keys, ->(a, _data) {
+        with_singleton_method(Swarm::TmuxBridge, :send_keys, ->(a, _data, **) {
           send_keys_calls << a.id
         }) do
           Swarm::DecompositionJob.new.perform(mission)
@@ -71,7 +71,7 @@ class Swarm::DecompositionJobTest < ActiveSupport::TestCase
         dispatched = true
         { tmux_session_name: "mop-swarm-1", fifo: "/tmp/x" }
       }) do
-        with_singleton_method(Swarm::TmuxBridge, :send_keys, ->(_a, _d) { nil }) do
+        with_singleton_method(Swarm::TmuxBridge, :send_keys, ->(_a, _d, **) { nil }) do
           Swarm::DecompositionJob.new.perform(manual)
         end
       end

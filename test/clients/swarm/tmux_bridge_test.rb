@@ -43,7 +43,7 @@ class Swarm::TmuxBridgeTest < ActiveSupport::TestCase
     assert_equal Rails.root.to_s, captured[1][:cwd]
   end
 
-  test "send_keys forwards to swarm.send_keys" do
+  test "send_keys forwards to swarm.send_keys with submit: false by default" do
     captured = nil
     with_singleton_method(AgentsSupervisor::Client, :call, ->(method, params = {}, **) {
       captured = [ method, params ]
@@ -51,7 +51,29 @@ class Swarm::TmuxBridgeTest < ActiveSupport::TestCase
     }) do
       Swarm::TmuxBridge.send_keys(@assignment, "yes\n")
     end
-    assert_equal [ "swarm.send_keys", { assignment_id: @assignment.id, data: "yes\n" } ], captured
+    assert_equal [ "swarm.send_keys", { assignment_id: @assignment.id, data: "yes\n", submit: false } ], captured
+  end
+
+  test "send_keys forwards submit: true so the supervisor adds a discrete Enter keystroke" do
+    captured = nil
+    with_singleton_method(AgentsSupervisor::Client, :call, ->(method, params = {}, **) {
+      captured = [ method, params ]
+      { "ok" => true }
+    }) do
+      Swarm::TmuxBridge.send_keys(@assignment, "kickoff prompt", submit: true)
+    end
+    assert_equal [ "swarm.send_keys", { assignment_id: @assignment.id, data: "kickoff prompt", submit: true } ], captured
+  end
+
+  test "ensure_pipe forwards to swarm.ensure_pipe" do
+    captured = nil
+    with_singleton_method(AgentsSupervisor::Client, :call, ->(method, params = {}, **) {
+      captured = [ method, params ]
+      { "ok" => true }
+    }) do
+      Swarm::TmuxBridge.ensure_pipe(@assignment)
+    end
+    assert_equal [ "swarm.ensure_pipe", { assignment_id: @assignment.id } ], captured
   end
 
   test "close_worker forwards to swarm.close_worker" do
