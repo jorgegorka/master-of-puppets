@@ -42,7 +42,10 @@ module SwarmAssignment::Dispatchable
               dispatched_at: Time.current)
       track_event :dispatched, agent_slug: agent_profile.slug
     end
-    Swarm::TmuxBridge.send_keys(self, kickoff_prompt + "\n")
+    # CR (\r), not LF (\n): tmux send-keys -l forwards bytes literally,
+    # and Claude Code's TUI (raw-mode input) treats LF as "insert newline
+    # in prompt" and only CR as Enter/submit — same as a real keyboard.
+    Swarm::TmuxBridge.send_keys(self, kickoff_prompt + "\r")
     SwarmEvent.log!(mission: swarm_mission, assignment: self,
                     kind: "dispatched", message: "Worker spawned",
                     data: { tmux: tmux_session_name })
@@ -106,7 +109,7 @@ module SwarmAssignment::Dispatchable
   def unblock!(operator_input:)
     return unless blocked?
 
-    Swarm::TmuxBridge.send_keys(self, operator_input + "\n")
+    Swarm::TmuxBridge.send_keys(self, operator_input + "\r")
     update!(state: :running, block_reason: nil)
     track_event :unblocked
   end
