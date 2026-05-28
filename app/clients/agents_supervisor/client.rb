@@ -2,8 +2,6 @@ require "socket"
 require "timeout"
 
 module AgentsSupervisor
-  class SupervisorError < StandardError; end
-
   # Rails-side subscriber for the supervisor's server-initiated
   # `memory.changed` notifications. One client per Puma worker — Phase 4
   # supervisor v2 collapses these into a single client-per-host.

@@ -10,13 +10,13 @@ module SwarmAssignment::Dispatchable
     between these sentinels (no other text inside):
 
     ===HERMES CHECKPOINT===
-    state_label: <one-token>
+    state_label: <one of: done | blocked | in_progress>
     runtime_state: { step: 1 }
     files_changed: []
     commands_run: []
     result: <short prose>
     blocker: null              # set to a string if you cannot proceed
-    next_action: <short prose>
+    next_action: <short prose, or null when state_label is "done">
     ===END CHECKPOINT===
 
     Begin.

@@ -506,6 +506,21 @@ module AgentsSupervisor
       { ok: true }
     end
 
+    # Snapshot the pane's accumulated output for scrollback-based recovery.
+    # The FIFO bridge only carries bytes written AFTER pipe-pane is attached;
+    # if the forwarder dies (Puma restart, SIGPIPE on the consumer-side close)
+    # before ensure_pipe re-arms it, every byte produced in the interval is
+    # gone from the pipe and only survives in the pane's scrollback. The
+    # orchestrator falls back to this method for stale assignments so a
+    # worker that finished while disconnected can still be reconciled.
+    def capture(assignment_id:, lines: 5000, **)
+      aid  = coerce_assignment_id(assignment_id)
+      name = name_for(aid)
+      out, status = Open3.capture2e(*TMUX_ARGV, "capture-pane", "-p", "-t", name, "-S", "-#{Integer(lines)}")
+      raise "tmux capture-pane failed: #{out}" unless status.success?
+      { text: out }
+    end
+
     def close(assignment_id:, **)
       aid  = coerce_assignment_id(assignment_id)
       name = name_for(aid)
@@ -661,6 +676,7 @@ handle_request = lambda do |request|
     when "swarm.spawn_worker"  then swarm.create(**params)
     when "swarm.send_keys"     then swarm.send_keys(**params)
     when "swarm.ensure_pipe"   then swarm.ensure_pipe(**params)
+    when "swarm.capture"       then swarm.capture(**params)
     when "swarm.close_worker"  then swarm.close(**params)
     when "shell.run"           then shell.run(**params)
     else

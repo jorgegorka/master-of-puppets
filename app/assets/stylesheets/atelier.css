@@ -556,6 +556,12 @@
     padding-inline: var(--gutter-app);
   }
 
+  /* Inline control row inside the head — sits below the instruments
+     strip and houses mission-level controls (mode toggle, etc.). */
+  .atelier-head__controls {
+    margin-block-start: var(--block-space);
+  }
+
   /* Live trace under a head — pairs with .routing-line--traced. */
   .atelier-head__circuit {
     margin-block-start: var(--block-space);

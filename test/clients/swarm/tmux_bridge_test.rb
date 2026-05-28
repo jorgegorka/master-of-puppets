@@ -76,6 +76,18 @@ class Swarm::TmuxBridgeTest < ActiveSupport::TestCase
     assert_equal [ "swarm.ensure_pipe", { assignment_id: @assignment.id } ], captured
   end
 
+  test "capture forwards to swarm.capture and returns the pane text" do
+    captured = nil
+    with_singleton_method(AgentsSupervisor::Client, :call, ->(method, params = {}, **) {
+      captured = [ method, params ]
+      { "text" => "pane scrollback content" }
+    }) do
+      result = Swarm::TmuxBridge.capture(@assignment)
+      assert_equal "pane scrollback content", result
+    end
+    assert_equal [ "swarm.capture", { assignment_id: @assignment.id, lines: 5000 } ], captured
+  end
+
   test "close_worker forwards to swarm.close_worker" do
     captured = nil
     with_singleton_method(AgentsSupervisor::Client, :call, ->(method, params = {}, **) {

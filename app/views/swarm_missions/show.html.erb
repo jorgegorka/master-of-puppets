@@ -89,19 +89,7 @@
       </div>
     </dl>
 
-    <% if live %>
-      <div class="routing-line routing-line--traced atelier-head__circuit" aria-hidden="true"></div>
-    <% end %>
-  </header>
-
-  <section class="mission-show__band">
-    <header class="mission-show__band-head">
-      <h2 class="mission-show__band-title">
-        <span class="mission-show__band-eyebrow">— 02</span>
-        Mode
-      </h2>
-    </header>
-    <%= form_with model: @swarm_mission, method: :patch, class: "mission-mode" do |f| %>
+    <%= form_with model: @swarm_mission, method: :patch, class: "mission-mode atelier-head__controls" do |f| %>
       <span class="mission-mode__label">Routing</span>
       <span class="mission-mode__group">
         <label class="mission-mode__option">
@@ -115,12 +103,16 @@
       </span>
       <%= f.submit "Save", class: "btn btn--mono btn--sm" %>
     <% end %>
-  </section>
+
+    <% if live %>
+      <div class="routing-line routing-line--traced atelier-head__circuit" aria-hidden="true"></div>
+    <% end %>
+  </header>
 
   <section class="mission-show__band">
     <header class="mission-show__band-head">
       <h2 class="mission-show__band-title">
-        <span class="mission-show__band-eyebrow">— 03</span>
+        <span class="mission-show__band-eyebrow">— 02</span>
         Assignments
       </h2>
       <span class="mission-show__band-meta"><%= pluralize(total_count, "assignment") %></span>
@@ -141,7 +133,7 @@
   <section class="mission-show__band">
     <header class="mission-show__band-head">
       <h2 class="mission-show__band-title">
-        <span class="mission-show__band-eyebrow">— 04</span>
+        <span class="mission-show__band-eyebrow">— 03</span>
         Event log
       </h2>
       <span class="mission-show__band-meta">Last <%= @feed.size %></span>

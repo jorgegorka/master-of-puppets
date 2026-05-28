@@ -81,6 +81,28 @@ class SwarmMission::AdvanceableTest < ActiveSupport::TestCase
     assert_predicate mission.reload, :complete?
   end
 
+  test "advance! completes assignment when worker emits state_label: complete (synonym for done)" do
+    mission = swarm_missions(:alpha); mission.update!(state: :executing)
+    asg = SwarmAssignment.create!(swarm_mission: mission,
+                                  agent_profile: AgentProfile.find_by!(slug: "backend"),
+                                  task: "T", state: :running)
+    push_output(asg, <<~OUT)
+      ===HERMES CHECKPOINT===
+      state_label: complete
+      runtime_state: {}
+      files_changed: []
+      commands_run: []
+      result: "Review finished"
+      blocker: null
+      next_action: "No further action"
+      ===END CHECKPOINT===
+    OUT
+    with_singleton_method(Swarm::TmuxBridge, :close_worker, ->(_a) { nil }) do
+      mission.advance!
+    end
+    assert_predicate asg.reload, :completed?
+  end
+
   test "advance! with all assignments failed emits swarm_mission_completion_failed event" do
     mission = swarm_missions(:alpha); mission.update!(state: :executing)
     asg = SwarmAssignment.create!(swarm_mission: mission,
@@ -131,6 +153,97 @@ class SwarmMission::AdvanceableTest < ActiveSupport::TestCase
     assert_equal 1, SwarmEvent.where(kind: "checkpoint", swarm_assignment: asg).count,
                  "expected only one checkpoint SwarmEvent, got #{SwarmEvent.where(kind: "checkpoint", swarm_assignment: asg).count}"
     assert_predicate asg.reload, :completed?
+  end
+
+  test "advance! recovers a stale assignment from tmux pane scrollback when the FIFO has lost data" do
+    mission = swarm_missions(:alpha); mission.update!(state: :executing)
+    asg = nil
+    t0 = Time.current.change(usec: 0)
+    travel_to(t0) do
+      asg = SwarmAssignment.create!(swarm_mission: mission,
+                                    agent_profile: AgentProfile.find_by!(slug: "backend"),
+                                    task: "T", state: :running)
+    end
+
+    # Pane scrollback as Claude Code's Ink TUI renders it: indented by 2 spaces.
+    pane_text = <<~PANE
+        ===HERMES CHECKPOINT===
+        state_label: done
+        runtime_state: {}
+        files_changed: []
+        commands_run: []
+        result: "Worker finished while FIFO was disconnected"
+        blocker: null
+        next_action: null
+        ===END CHECKPOINT===
+    PANE
+
+    travel_to(t0 + 6.minutes) do
+      with_singleton_method(Swarm::TmuxBridge, :capture, ->(_a, **) { pane_text }) do
+        with_singleton_method(Swarm::TmuxBridge, :close_worker, ->(_a) { nil }) do
+          mission.advance!
+        end
+      end
+    end
+
+    assert_predicate asg.reload, :completed?
+    assert_equal 1, asg.checkpoints.count
+    assert_equal "done", asg.checkpoints.first.state_label
+    assert_equal 1, SwarmEvent.where(kind: "scrollback_recovered", swarm_assignment: asg).count
+  end
+
+  test "advance! pane recovery dedupes checkpoints already recorded (idempotent)" do
+    mission = swarm_missions(:alpha); mission.update!(state: :executing)
+    asg = nil
+    t0 = Time.current.change(usec: 0)
+    travel_to(t0) do
+      asg = SwarmAssignment.create!(swarm_mission: mission,
+                                    agent_profile: AgentProfile.find_by!(slug: "backend"),
+                                    task: "T", state: :running)
+    end
+
+    pane_text = <<~PANE
+      ===HERMES CHECKPOINT===
+      state_label: working
+      runtime_state: { step: 1 }
+      files_changed: []
+      commands_run: []
+      result: "Already recorded"
+      blocker: null
+      next_action: "Keep going"
+      ===END CHECKPOINT===
+    PANE
+
+    # Pre-seed: this stanza has already been applied (e.g. via a successful FIFO
+    # drain on a previous tick). Recovery must not duplicate it.
+    pre_existing_raw = SwarmCheckpoint.parse(pane_text).first[:raw]
+    asg.checkpoints.create!(state_label: "working", runtime_state: { "step" => 1 },
+                            files_changed: [], commands_run: [],
+                            result: "Already recorded", blocker: nil,
+                            next_action: "Keep going", raw: pre_existing_raw)
+
+    travel_to(t0 + 6.minutes) do
+      with_singleton_method(Swarm::TmuxBridge, :capture, ->(_a, **) { pane_text }) do
+        assert_no_difference -> { asg.checkpoints.count } do
+          mission.advance!
+        end
+      end
+    end
+
+    assert_equal 0, SwarmEvent.where(kind: "scrollback_recovered", swarm_assignment: asg).count
+  end
+
+  test "advance! does not capture pane when assignment is fresh (FIFO drain succeeded)" do
+    mission = swarm_missions(:alpha); mission.update!(state: :executing)
+    asg = SwarmAssignment.create!(swarm_mission: mission,
+                                  agent_profile: AgentProfile.find_by!(slug: "backend"),
+                                  task: "T", state: :running)
+
+    capture_calls = 0
+    with_singleton_method(Swarm::TmuxBridge, :capture, ->(_a, **) { capture_calls += 1; "" }) do
+      mission.advance!
+    end
+    assert_equal 0, capture_calls, "pane capture should be skipped while assignment is fresh"
   end
 
   test "advance! flags stale running assignments with a SwarmEvent (one per stale window)" do

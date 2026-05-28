@@ -26,7 +26,11 @@ module SwarmMission::Advanceable
     def process_assignment(asg)
       Swarm::OutputBuffer.singleton.drain(asg)
       text = Swarm::OutputBuffer.singleton.consume(asg.id)
-      return if text.empty?
+
+      if text.empty?
+        recover_from_pane!(asg) if pane_recovery_eligible?(asg)
+        return
+      end
 
       asg.mark_running! if asg.dispatched?
       # Persist the drained chunk so a UI reload after a SwarmChannel
@@ -36,6 +40,57 @@ module SwarmMission::Advanceable
       asg.append_transcript!(text)
       SwarmCheckpoint.parse(text).each { |stanza| apply_stanza(asg, stanza) }
     end
+
+    # Pane-scrollback fallback is gated on the same threshold as the stale-
+    # event flag: if the FIFO has gone quiet long enough to flag the worker
+    # as wedged, it's also long enough that any missed checkpoints belong in
+    # the recovery path, not in the hot drain loop.
+    def pane_recovery_eligible?(asg)
+      (asg.dispatched? || asg.running?) && asg.updated_at < SwarmAssignment::STALE_THRESHOLD.ago
+    end
+
+    # When the FIFO has gone silent (pipe-pane forwarder died across a Rails
+    # restart, supervisor crash, or other consumer-side close), the worker's
+    # output is still in the tmux pane's scrollback even though it never
+    # reached the orchestrator. Snapshot the pane, parse any checkpoints we
+    # haven't applied yet (dedup by the canonical raw text), and run them
+    # through the normal apply_stanza pipeline. Idempotent on repeated
+    # invocations — already-applied stanzas are filtered out before write.
+    def recover_from_pane!(asg)
+      text = Swarm::TmuxBridge.capture(asg)
+      return if text.blank?
+
+      stanzas = SwarmCheckpoint.parse(text)
+      return if stanzas.empty?
+
+      already_applied = asg.checkpoints.where(raw: stanzas.map { |s| s[:raw] }).pluck(:raw).to_set
+      new_stanzas = stanzas.reject { |s| already_applied.include?(s[:raw]) }
+      return if new_stanzas.empty?
+
+      asg.mark_running! if asg.dispatched?
+      # Only seed the transcript when it's truly empty — a partial FIFO drain
+      # earlier in the worker's life may have left a leading chunk we don't
+      # want to clobber with a full pane re-dump. The pane snapshot lives in
+      # the SwarmCheckpoint#raw column either way, so the audit trail is
+      # complete even when we skip the transcript backfill.
+      asg.append_transcript!(text) if asg.transcript.to_s.empty?
+      new_stanzas.each { |stanza| apply_stanza(asg, stanza) }
+
+      SwarmEvent.log!(mission: self, assignment: asg, kind: "scrollback_recovered",
+                      message: "Recovered #{new_stanzas.size} checkpoint(s) from tmux pane",
+                      data: { count: new_stanzas.size })
+    rescue AgentsSupervisor::SupervisorError, Errno::ENOENT, Errno::ECONNREFUSED => e
+      # Capture is best-effort: a transient supervisor blip must not crash the
+      # orchestrator tick. We'll try again on the next pass.
+      Rails.logger.warn("[SwarmMission::Advanceable] pane recovery failed for assignment=#{asg.id}: #{e.class}: #{e.message}")
+    end
+
+    # The kickoff template asks the worker for a one-token state_label without
+    # mandating a specific vocabulary, and real workers drift between "done",
+    # "complete", "completed", etc. Treat the obvious finished-work synonyms
+    # as equivalent so a stanza like `state_label: complete` doesn't leave
+    # the assignment stuck in :running forever.
+    COMPLETION_LABELS = %w[done complete completed finished].freeze
 
     def apply_stanza(asg, stanza)
       return if asg.resolved?
@@ -55,7 +110,7 @@ module SwarmMission::Advanceable
 
       if stanza[:blocker].present?
         asg.block!(reason: stanza[:blocker])
-      elsif stanza[:state_label] == "done" || (stanza[:result].present? && stanza[:next_action].blank?)
+      elsif COMPLETION_LABELS.include?(stanza[:state_label]) || (stanza[:result].present? && stanza[:next_action].blank?)
         asg.complete!
       end
     end

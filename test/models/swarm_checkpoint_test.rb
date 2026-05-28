@@ -93,6 +93,31 @@ class SwarmCheckpointTest < ActiveSupport::TestCase
     assert_equal [], SwarmCheckpoint.parse(raw)
   end
 
+  test ".parse handles Claude Code TUI 2-space indented stanzas" do
+    raw = <<~RAW
+      Some narration before.
+        ===HERMES CHECKPOINT===
+        state_label: complete
+        runtime_state: { step: 1 }
+        files_changed: []
+        commands_run: []
+        result: |
+          A multi-line block scalar
+          with two indented prose lines.
+        blocker: null
+        next_action: "No further action needed"
+        ===END CHECKPOINT===
+      Trailing narration.
+    RAW
+
+    parsed = SwarmCheckpoint.parse(raw)
+    assert_equal 1, parsed.size
+    cp = parsed.first
+    assert_equal "complete", cp[:state_label]
+    assert_match(/multi-line block scalar/, cp[:result])
+    assert_equal "No further action needed", cp[:next_action]
+  end
+
   test ".parse detects blocker stanza" do
     raw = <<~RAW
       ===HERMES CHECKPOINT===

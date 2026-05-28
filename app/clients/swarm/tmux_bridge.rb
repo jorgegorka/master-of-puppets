@@ -41,6 +41,20 @@ module Swarm
       AgentsSupervisor::Client.call("swarm.ensure_pipe", { assignment_id: assignment.id })
     end
 
+    # Snapshot the worker's pane scrollback. Used by the orchestrator as a
+    # fallback when an assignment goes stale and the FIFO never delivered the
+    # output (typically because pipe-pane's `cat` was killed by SIGPIPE during
+    # a Rails restart and the supervisor's ensure_pipe re-armed the forwarder
+    # only for subsequent writes). 5000 lines covers a multi-minute streak of
+    # dense Claude Code output without exceeding tmux's default history-limit.
+    def self.capture(assignment, lines: 5000)
+      result = AgentsSupervisor::Client.call(
+        "swarm.capture",
+        { assignment_id: assignment.id, lines: lines }
+      )
+      result["text"] || result[:text] || ""
+    end
+
     def self.close_worker(assignment)
       AgentsSupervisor::Client.call("swarm.close_worker", { assignment_id: assignment.id })
     end

@@ -199,6 +199,29 @@ class SupervisorV3Test < ActiveSupport::TestCase
       "FIFO for failed assignment should have been removed"
   end
 
+  test "swarm.capture returns pane scrollback for an active worker session" do
+    id = unique_assignment_id
+    rpc(method: "swarm.spawn_worker",
+        params: { assignment_id: id, profile_slug: "test", cwd: @mop_home.to_s, cols: 80, rows: 24 },
+        timeout: 5)
+
+    rpc(method: "swarm.send_keys",
+        params: { assignment_id: id, data: "echo recovered-pane-content\n" },
+        timeout: 5)
+    # Let the shell render the echo before capturing.
+    sleep 0.3
+
+    response = rpc(method: "swarm.capture",
+                   params: { assignment_id: id, lines: 200 },
+                   timeout: 5)
+    text = response.dig("result", "text")
+    refute_nil text, "capture should return a text field, got #{response.inspect}"
+    assert_includes text, "recovered-pane-content",
+                    "captured pane should contain the previously-sent input echo"
+
+    rpc(method: "swarm.close_worker", params: { assignment_id: id }, timeout: 5)
+  end
+
   test "swarm.ensure_pipe reports session missing instead of raising when the worker is gone" do
     id = unique_assignment_id
     # Never spawned — the tmux session for this id does not exist.
