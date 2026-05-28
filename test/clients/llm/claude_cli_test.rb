@@ -138,7 +138,7 @@ module Llm
           messages: [ { role: "user", content: [ { "type" => "text", "text" => "Hi" } ] } ],
           tools: [], model: "sonnet",
           session_context: { chat_session_id: 99, cli_session_id: nil,
-                             on_session_id: ->(_) {} }
+                             on_session_id: ->(_) { } }
         ) { |e| events << e }
       end
 
@@ -170,12 +170,64 @@ module Llm
           messages: [ { role: "user", content: [ { "type" => "text", "text" => "hi" } ] } ],
           tools: [], model: "sonnet",
           session_context: { chat_session_id: 100, cli_session_id: nil,
-                             on_session_id: ->(_) {} }
+                             on_session_id: ->(_) { } }
         ) { |e| events << e }
       end
 
       assert events.any? { |e| e[:type] == :text_delta && e[:text] == "Fallback text" },
              "expected a synthesized text_delta when no content blocks streamed"
+    end
+
+    # SECURITY: popen3 merges the returned env hash over the parent env, so the
+    # adapter must build an explicit allowlist AND pass unsetenv_others: true,
+    # otherwise the spawned `claude` inherits ANTHROPIC_API_KEY, DATABASE_URL,
+    # MOP_SUPERVISOR_SOCKET and every other server secret.
+    test "spawned env is allowlisted and passes unsetenv_others, withholding secrets" do
+      secrets = {
+        "ANTHROPIC_API_KEY"     => "sk-ant-should-not-leak",
+        "DATABASE_URL"          => "postgres://should-not-leak",
+        "MOP_SUPERVISOR_SOCKET" => "/tmp/should-not-leak.sock",
+        "RAILS_MASTER_KEY"      => "should-not-leak",
+        "AWS_SECRET_ACCESS_KEY" => "should-not-leak"
+      }
+
+      recorded = with_env(secrets.merge("PATH" => "/usr/bin", "HOME" => "/home/mop")) do
+        stub_popen3(result_only_ndjson(session_id: "sess_env")) do
+          @adapter.stream(
+            messages: [ { role: "user", content: [ { "type" => "text", "text" => "hi" } ] } ],
+            tools: [], model: "sonnet",
+            session_context: { chat_session_id: 7, cli_session_id: nil, on_session_id: ->(_) { } }
+          ) { |_e| }
+        end
+      end
+
+      env  = recorded[:env]
+      opts = recorded[:opts]
+
+      assert_equal true, opts[:unsetenv_others],
+                   "must pass unsetenv_others: true so the child does not inherit the parent env"
+
+      secrets.each_key do |k|
+        refute env.key?(k), "secret #{k} must not be passed to the spawned claude process"
+      end
+
+      assert_equal "/usr/bin",  env["PATH"], "PATH must be forwarded so claude can run"
+      assert_equal "/home/mop", env["HOME"], "HOME must be forwarded for ~/.claude credentials"
+    end
+
+    test "oauth token is added to the allowlisted env when configured" do
+      @config.api_key = "oauth-tok-123"
+      adapter = Llm::ClaudeCli.new(@config)
+
+      recorded = stub_popen3(result_only_ndjson(session_id: "sess_oauth")) do
+        adapter.stream(
+          messages: [ { role: "user", content: [ { "type" => "text", "text" => "hi" } ] } ],
+          tools: [], model: "sonnet",
+          session_context: { chat_session_id: 8, cli_session_id: nil, on_session_id: ->(_) { } }
+        ) { |_e| }
+      end
+
+      assert_equal "oauth-tok-123", recorded[:env]["CLAUDE_CODE_OAUTH_TOKEN"]
     end
 
     test "blank prompt raises before invoking the CLI" do
@@ -196,13 +248,26 @@ module Llm
     end
 
     private
+      # Temporarily set env vars for the duration of the block, restoring the
+      # prior values (including absence) afterwards. Used to plant fake secrets
+      # in the parent env so we can assert the adapter withholds them.
+      def with_env(vars)
+        previous = vars.keys.index_with { |k| ENV[k] }
+        vars.each { |k, v| ENV[k] = v }
+        yield
+      ensure
+        previous.each { |k, v| v.nil? ? ENV.delete(k) : ENV[k] = v }
+      end
+
       # Stub Open3.popen3 so the adapter sees canned NDJSON on stdout and a
       # successful wait status. Returns a hash with :argv and :stdin captured
       # from the invocation so callers can assert on them.
       def stub_popen3(stdout_text)
-        recorder = { argv: nil, stdin: "" }
-        fake = ->(*args, **_opts, &block) {
+        recorder = { argv: nil, stdin: "", env: nil, opts: {} }
+        fake = ->(*args, **opts, &block) {
+          recorder[:env]  = args[0]
           recorder[:argv] = args[1..]
+          recorder[:opts] = opts
           stdin_buf = +""
           stdin_io  = Object.new
           stdin_io.define_singleton_method(:write) { |data| stdin_buf << data.to_s }

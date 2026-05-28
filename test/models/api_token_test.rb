@@ -39,6 +39,19 @@ class ApiTokenTest < ActiveSupport::TestCase
     end
   end
 
+  test "permits? is true for any scope when scopes are empty (unrestricted)" do
+    token = ApiToken.create_with_secret!(user: users(:one), name: "x").first
+    assert token.permits?("chat")
+    assert token.permits?(:anything)
+  end
+
+  test "permits? gates on the declared scope list" do
+    token, _ = ApiToken.create_with_secret!(user: users(:one), name: "x", scopes: [ "chat" ])
+    assert token.permits?("chat")
+    assert token.permits?(:chat)
+    refute token.permits?("admin")
+  end
+
   test "authenticate_used! re-bumps after throttle window" do
     token = ApiToken.create_with_secret!(user: users(:one), name: "x").first
     token.update_column(:last_used_at, (ApiToken::USED_EVENT_THROTTLE + 1.minute).ago)

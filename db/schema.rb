@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_05_28_201649) do
+ActiveRecord::Schema[8.1].define(version: 2026_05_28_210000) do
   create_table "agent_profile_skills", force: :cascade do |t|
     t.integer "agent_profile_id", null: false
     t.datetime "created_at", null: false
@@ -384,6 +384,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_28_201649) do
     t.string "working_directory"
     t.index ["created_by_id"], name: "index_swarm_missions_on_created_by_id"
     t.index ["project_id"], name: "index_swarm_missions_on_project_id"
+    t.index ["state", "updated_at"], name: "index_swarm_missions_on_state_and_updated_at"
     t.index ["user_id", "state"], name: "index_swarm_missions_on_user_id_and_state"
     t.index ["user_id"], name: "index_swarm_missions_on_user_id"
   end

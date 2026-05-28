@@ -5,78 +5,17 @@ module Llm
   # Reads provider credentials from a ProviderConfig (api_key + base_url +
   # default_model) and yields the same normalized event hashes as Llm::Anthropic
   # so Message::Streamable#apply_stream_event! doesn't need to branch on provider.
+  #
+  # The Anthropic-shape -> flat-shape translation, connection building, frame
+  # reassembly, and retry/backoff live in OpenaiCompatBase; this class supplies
+  # only the OpenAI-specific hooks plus the SSE StreamState machine.
   class OpenAi
     include Adapter
+    include OpenaiCompatBase
 
     DEFAULT_TIMEOUT = Integer(ENV.fetch("MOP_OPENAI_TIMEOUT", 120))
     DEFAULT_PING_MODEL = "gpt-4o-mini".freeze
-    # Soft cap on the SSE reassembly buffer. A misbehaving upstream that never
-    # sends a frame separator (\n\n / \r\n\r\n / \r\r) would otherwise grow the
-    # buffer unbounded until the process OOMs. Tripping the cap aborts the
-    # request with Llm::Error.
-    MAX_BUFFER_BYTES = 4 * 1024 * 1024 # 4 MiB
-
-    def initialize(config)
-      @config = config
-      @conn   = build_connection
-    end
-
-    def stream(messages:, tools:, model:, system: nil, session_context: {}, &block)
-      payload = {
-        model:          model,
-        messages:       to_openai_messages(messages, system: system),
-        stream:         true,
-        stream_options: { include_usage: true }
-      }
-      payload[:tools] = to_openai_tools(tools) if tools.present?
-
-      state = StreamState.new(&block)
-      buffer = +""
-      overflowed = false
-
-      response = @conn.post("/v1/chat/completions") do |req|
-        req.headers["Authorization"] = "Bearer #{@config.api_key}"
-        req.headers["Accept"]        = "text/event-stream"
-        req.headers["Content-Type"]  = "application/json"
-        req.body                     = JSON.generate(payload)
-        req.options.on_data          = lambda do |chunk, _size, _env|
-          next if overflowed
-
-          buffer << chunk.to_s
-          # SSE spec allows \n\n, \r\n\r\n, or \r\r as frame separators.
-          # OpenAI uses \n\n but custom OpenAI-compatible endpoints (e.g. some
-          # vLLM / LMStudio builds) emit \r\n line endings.
-          while (idx = buffer.index(/\n\n|\r\n\r\n|\r\r/))
-            match_len = Regexp.last_match(0).length
-            frame = buffer[0...idx]
-            buffer.replace(buffer[(idx + match_len)..] || "")
-            state.feed(frame)
-          end
-
-          # Soft cap. Raising here is unreliable — net-http's read_chunk loop
-          # may swallow the exception depending on Ruby version. Set a flag,
-          # drain the rest of the response cheaply, then raise after the
-          # request returns.
-          if buffer.bytesize > MAX_BUFFER_BYTES
-            overflowed = true
-            buffer.clear
-          end
-        end
-      end
-
-      raise Llm::Error, "OpenAI SSE buffer overflow (#{MAX_BUFFER_BYTES} bytes)" if overflowed
-
-      raise_for_status!(response)
-
-      state.feed(buffer) if buffer.length.positive?
-      state.flush!
-
-      state.usage_hash
-    rescue Llm::Error
-      raise
-    rescue Faraday::Error => e
-      raise Llm::Error, e.message
-    end
+    DEFAULT_BASE_URL = "https://api.openai.com".freeze
 
     def ping
       response = @conn.post("/v1/chat/completions") do |req|
@@ -98,130 +37,76 @@ module Llm
     end
 
     private
-      # Faraday doesn't raise on 4xx/5xx by default (the raise_error middleware
-      # isn't installed here, on purpose — we want to make the rate-limit
-      # decision ourselves). Map the relevant statuses to our own error
-      # hierarchy so the caller can branch on them.
-      def raise_for_status!(response)
-        return if response.success?
-
-        if response.status == 429
-          retry_after = response.headers["retry-after"].to_i
-          retry_after = 30 if retry_after.zero?
-          raise Llm::RateLimited.new(retry_after: retry_after, message: "rate limited")
-        end
-
-        raise Llm::Error, "OpenAI HTTP #{response.status}: #{response.body.to_s[0, 200]}"
+      def chat_path
+        "/v1/chat/completions"
       end
 
-      def build_connection
-        base = @config.base_url.presence || "https://api.openai.com"
-        Faraday.new(url: base) do |f|
-          f.options.timeout      = DEFAULT_TIMEOUT
-          f.options.open_timeout = DEFAULT_TIMEOUT
-          f.headers["User-Agent"] = "master-of-puppets/phase-7"
-          f.adapter Faraday.default_adapter
-        end
+      def default_base_url
+        DEFAULT_BASE_URL
       end
 
-      # Translate Anthropic-shape messages (array-of-content-blocks) into the
-      # flat OpenAI chat-completions shape. system: becomes a leading role:system
-      # entry; tool_use blocks become assistant.tool_calls; tool_result blocks
-      # become role:tool entries with tool_call_id.
-      def to_openai_messages(messages, system:)
-        out = []
-        out << { role: "system", content: system } if system.present?
-
-        Array(messages).each do |m|
-          role    = m[:role] || m["role"]
-          blocks  = Array(m[:content] || m["content"])
-          # Plain string content arrives from upstream callers occasionally —
-          # treat it as a single text block to keep one code path.
-          blocks  = [ { "type" => "text", "text" => blocks.first } ] if blocks.length == 1 && blocks.first.is_a?(String)
-
-          case role.to_s
-          when "tool"
-            # Anthropic-shape: assistant emits tool_use, then the *next* user
-            # turn carries tool_result blocks. OpenAI wants one role:tool entry
-            # per tool_result, addressed by tool_call_id.
-            push_tool_results(out, blocks)
-          when "user"
-            text = collect_text(blocks)
-            # tool_result blocks can also arrive on a role:user turn (Anthropic
-            # canonical shape) — fan them out to role:tool entries here too.
-            push_tool_results(out, blocks)
-            out << { role: "user", content: text } unless text.empty?
-          when "assistant"
-            out << assistant_entry(blocks)
-          else
-            out << { role: role.to_s, content: collect_text(blocks) }
-          end
-        end
-        out
+      def provider_label
+        "OpenAI"
       end
 
-      def assistant_entry(blocks)
-        text       = collect_text(blocks)
-        tool_calls = blocks.filter_map do |b|
-          next unless b.is_a?(Hash) && (b["type"] || b[:type]).to_s == "tool_use"
+      def buffer_label
+        "OpenAI SSE"
+      end
 
-          {
-            id:       b["id"] || b[:id],
-            type:     "function",
-            function: {
-              name:      b["name"] || b[:name],
-              arguments: JSON.generate(b["input"] || b[:input] || {})
-            }
+      def stream_payload(messages:, tools:, model:, system:)
+        payload = {
+          model:          model,
+          messages:       to_flat_messages(messages, system: system),
+          max_tokens:     OpenaiCompatBase::MAX_TOKENS,
+          stream:         true,
+          stream_options: { include_usage: true }
+        }
+        payload[:tools] = to_flat_tools(tools) if tools.present?
+        payload
+      end
+
+      def apply_auth_header!(req)
+        req.headers["Authorization"] = "Bearer #{@config.api_key}"
+      end
+
+      def accept_header
+        "text/event-stream"
+      end
+
+      def build_stream_state(&block)
+        StreamState.new(&block)
+      end
+
+      def assistant_tool_call(block)
+        {
+          id:       block["id"] || block[:id],
+          type:     "function",
+          function: {
+            name:      block["name"] || block[:name],
+            arguments: JSON.generate(block["input"] || block[:input] || {})
           }
-        end
-
-        entry = { role: "assistant", content: text.empty? ? nil : text }
-        entry[:tool_calls] = tool_calls if tool_calls.any?
-        entry
+        }
       end
 
-      def push_tool_results(out, blocks)
-        blocks.each do |b|
-          next unless b.is_a?(Hash) && (b["type"] || b[:type]).to_s == "tool_result"
-
-          out << {
-            role:         "tool",
-            tool_call_id: b["tool_use_id"] || b[:tool_use_id],
-            content:      stringify_tool_content(b["content"] || b[:content])
-          }
-        end
+      def tool_result_entry(block)
+        {
+          role:         "tool",
+          tool_call_id: block["tool_use_id"] || block[:tool_use_id],
+          content:      stringify_tool_content(block["content"] || block[:content])
+        }
       end
 
-      def collect_text(blocks)
-        blocks.filter_map do |b|
-          case b
-          when String then b
-          when Hash
-            type = (b["type"] || b[:type]).to_s
-            (b["text"] || b[:text]).to_s if type == "text"
-          end
-        end.join
+      # SSE spec allows \n\n, \r\n\r\n, or \r\r as frame separators. OpenAI uses
+      # \n\n but custom OpenAI-compatible endpoints (e.g. some vLLM / LMStudio
+      # builds) emit \r\n line endings.
+      FRAME_SEPARATOR = /\n\n|\r\n\r\n|\r\r/
+
+      def next_frame_index(buffer)
+        buffer.index(FRAME_SEPARATOR)
       end
 
-      def stringify_tool_content(content)
-        case content
-        when String then content
-        when nil    then ""
-        when Array  then content.map { |c| c.is_a?(Hash) ? (c["text"] || c[:text]).to_s : c.to_s }.join
-        else content.to_s
-        end
-      end
-
-      def to_openai_tools(tools)
-        Array(tools).map do |t|
-          name        = t[:name] || t["name"]
-          description = t[:description] || t["description"]
-          schema      = t[:input_schema] || t["input_schema"] || { type: "object", properties: {} }
-          {
-            type:     "function",
-            function: { name: name, description: description.to_s, parameters: schema }
-          }
-        end
+      def frame_match_length(buffer, idx)
+        buffer.match(FRAME_SEPARATOR, idx)[0].length
       end
 
       # Per-stream state machine. Owns the "which block index is currently

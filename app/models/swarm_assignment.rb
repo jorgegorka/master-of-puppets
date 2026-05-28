@@ -43,15 +43,23 @@ class SwarmAssignment < ApplicationRecord
   validates :task, presence: true
 
   scope :pending_state, -> { where(state: :pending) }
-  scope :ready, -> {
-    pending_completed_ids = where(state: :completed).pluck(:id).to_set
-    pending_state.select do |a|
-      Array(a.depends_on).all? { |id| pending_completed_ids.include?(id) }
-    end
-  }
   scope :live, -> { where(state: %i[dispatched running blocked]) }
   scope :resolved, -> { where(state: %i[completed failed cancelled]) }
   scope :unresolved, -> { where.not(state: %i[completed failed cancelled]) }
+
+  # Pending assignments whose every dependency is already completed.
+  #
+  # Not a SQL scope: `depends_on` is a JSON array of assignment ids, so the
+  # all-deps-satisfied check has to run in Ruby. It IS, however, scoped to
+  # the current relation — `mission.assignments.ready` only ever plucks the
+  # completed ids belonging to that mission, never the whole table. Returns
+  # an Array, so callers must not chain further relation methods onto it.
+  def self.ready
+    completed_ids = completed.pluck(:id).to_set
+    pending_state.select do |asg|
+      Array(asg.depends_on).all? { |id| completed_ids.include?(id) }
+    end
+  end
 
   def append_transcript!(text)
     return if text.to_s.empty?

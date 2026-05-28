@@ -2,6 +2,10 @@ require "open3"
 require "timeout"
 
 class Tool::Internal::RunShell < Tool::Internal
+  # Raised when the resolved cwd lands outside ${MOP_HOME}. Surfaced to the
+  # model as a Tool::Result.failure rather than crashing the advance loop.
+  class SandboxEscape < StandardError; end
+
   MAX_OUTPUT_BYTES   = 64 * 1024
   TIMEOUT_SECONDS    = 30
   KILL_GRACE_SECONDS = 2
@@ -39,6 +43,8 @@ class Tool::Internal::RunShell < Tool::Internal
     else
       invoke_via_supervisor(command)
     end
+  rescue SandboxEscape => e
+    Tool::Result.failure(e.message)
   end
 
   # Default Phase 4 path: dispatch through the supervisor's shell.run RPC,
@@ -84,11 +90,32 @@ class Tool::Internal::RunShell < Tool::Internal
 
   # The shell runs in the active project's working directory so an operator
   # asking the chat to "list files" or "run tests" lands in the codebase
-  # they're actually working on. Falls back to Rails.root when nothing else
-  # is set — matches the project-bootstrap default and keeps the tool
-  # usable in setups (e.g. one-off tests) without a Current.project.
+  # they're actually working on. Falls back to ${MOP_HOME} when nothing else
+  # is set so the tool always lands inside the sandbox.
+  #
+  # Defense-in-depth: even when a Current.project IS set we re-confirm its
+  # working_directory is inside ${MOP_HOME}. Project validation enforces this
+  # on save, but old rows may predate that guard — an escaped cwd here would
+  # be a sandbox escape, so we refuse rather than run.
   def self.effective_cwd
-    Current.project&.working_directory.presence || Rails.root.to_s
+    home = mop_home
+    cwd  = Current.project&.working_directory.presence || home
+    unless within_workspace?(cwd, home)
+      raise SandboxEscape, "project working directory escapes the workspace sandbox"
+    end
+    cwd
+  end
+
+  def self.mop_home
+    Rails.application.config.x.mop_home.to_s
+  end
+
+  def self.within_workspace?(raw, home = mop_home)
+    base   = Pathname.new(home).realpath.to_s
+    target = Pathname.new(raw).realpath.to_s
+    target == base || target.start_with?(base + File::SEPARATOR)
+  rescue Errno::ENOENT
+    false
   end
 
   def self.run_with_timeout(command)

@@ -24,6 +24,16 @@ class ApiToken < ApplicationRecord
     record&.authenticate_token(secret) || nil
   end
 
+  # True when this token is allowed to exercise `scope`. A token with no
+  # declared scopes is unrestricted (legacy/full-access) — narrowing happens
+  # only once a token opts into an explicit scope list. Comparison is on the
+  # stringified scope name so callers can pass a symbol or string.
+  def permits?(scope)
+    return true if scopes.blank?
+
+    scopes.map(&:to_s).include?(scope.to_s)
+  end
+
   # How frequently authenticate_used! is allowed to write the last_used_at /
   # :used Event pair. A busy chat API would otherwise emit thousands of rows
   # per token per day; we coalesce within this window.

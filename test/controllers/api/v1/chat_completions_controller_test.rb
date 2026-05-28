@@ -146,6 +146,63 @@ class Api::V1::ChatCompletionsControllerTest < ActionDispatch::IntegrationTest
     assert chat.messages.where(role: :assistant).last.completed?
   end
 
+  test "token without the chat scope → 403 OpenAI-shape error" do
+    _scoped, scoped_raw = ApiToken.create_with_secret!(user: users(:one), name: "scoped", scopes: [ "admin" ])
+    post "/v1/chat/completions",
+      params:  { model: "gpt-4o", messages: [ { role: "user", content: "Hi" } ] }.to_json,
+      headers: bearer_headers(scoped_raw, "Content-Type" => "application/json")
+
+    assert_response :forbidden
+    json = JSON.parse(response.body)
+    assert_equal "invalid_request_error", json.dig("error", "type")
+    assert_equal "insufficient_scope",    json.dig("error", "code")
+  end
+
+  test "token scoped to chat is accepted" do
+    _scoped, scoped_raw = ApiToken.create_with_secret!(user: users(:one), name: "scoped", scopes: [ "chat" ])
+    LlmStubs.with_stubbed_llm(LlmStubs::StubAdapter.new(text: "Hello")) do
+      post "/v1/chat/completions",
+        params:  { model: "gpt-4o", messages: [ { role: "user", content: "Hi" } ] }.to_json,
+        headers: bearer_headers(scoped_raw, "Content-Type" => "application/json")
+    end
+    assert_response :success
+  end
+
+  test "rate-limited upstream → 429 with Retry-After and rate_limit envelope" do
+    # RaisingAdapter calls `raise klass, msg`, but Llm::RateLimited requires a
+    # retry_after: kwarg — use a tiny adapter that raises a fully-built one.
+    adapter = Class.new do
+      def stream(**)
+        raise Llm::RateLimited.new(retry_after: 3, message: "slow down")
+      end
+    end.new
+
+    LlmStubs.with_stubbed_llm(adapter) do
+      post "/v1/chat/completions",
+        params:  { model: "gpt-4o", messages: [ { role: "user", content: "Hi" } ] }.to_json,
+        headers: bearer_headers(@raw_token, "Content-Type" => "application/json")
+    end
+
+    assert_response :too_many_requests
+    assert response.headers["Retry-After"].present?
+    json = JSON.parse(response.body)
+    assert_equal "rate_limit_error",     json.dig("error", "type")
+    assert_equal "rate_limit_exceeded",  json.dig("error", "code")
+  end
+
+  test "unexpected upstream failure → 500 server_error envelope" do
+    LlmStubs.with_stubbed_llm(LlmStubs::RaisingAdapter.new(error_class: RuntimeError, message: "boom")) do
+      post "/v1/chat/completions",
+        params:  { model: "gpt-4o", messages: [ { role: "user", content: "Hi" } ] }.to_json,
+        headers: bearer_headers(@raw_token, "Content-Type" => "application/json")
+    end
+
+    assert_response :internal_server_error
+    json = JSON.parse(response.body)
+    assert_equal "server_error", json.dig("error", "type")
+    assert_equal "server_error", json.dig("error", "code")
+  end
+
   test "multiple system messages are concatenated into the system row (H12 — end-to-end)" do
     LlmStubs.with_stubbed_llm(LlmStubs::StubAdapter.new(text: "ok")) do
       post "/v1/chat/completions",

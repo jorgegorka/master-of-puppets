@@ -22,6 +22,8 @@ module Api
       # before promoting to production.
       include ActionController::Live
 
+      before_action -> { require_scope!("chat") }
+
       def create
         chat_session, assistant = OpenaiCompat::ResponsesAdapter.to_internal(
           request.parameters, user: Current.user
@@ -30,8 +32,7 @@ module Api
         if stream?
           stream_sse(assistant)
         else
-          assistant.advance!
-          render json: build_completed_envelope(assistant)
+          advance_and_render(assistant)
         end
       rescue OpenaiCompat::ResponsesAdapter::InvalidRequestError => e
         render_invalid_request(e.message)
@@ -43,6 +44,34 @@ module Api
       end
 
       private
+        # Synchronous (stream:false) turn. `advance!` re-raises
+        # ToolLoopExceeded / StandardError but swallows Llm::RateLimited
+        # internally (it enqueues a retry job and flips the message to
+        # :rate_limited), so the rate-limit branch is detected from the
+        # message's terminal status rather than a rescue.
+        def advance_and_render(assistant)
+          assistant.advance!
+
+          if assistant.rate_limited?
+            render_rate_limited(DEFAULT_RETRY_AFTER)
+          elsif assistant.failed?
+            render_server_error
+          else
+            render json: build_completed_envelope(assistant)
+          end
+        rescue Llm::RateLimited => e
+          render_rate_limited(e.retry_after)
+        rescue Llm::ToolLoopExceeded
+          render_server_error("The model exceeded the maximum number of tool iterations.")
+        rescue StandardError
+          render_server_error
+        end
+
+        # The provider-advised retry interval is not persisted on the message
+        # (advance! only carries it into the AdvanceJob's wait), so fall back to
+        # a conservative default when we can't recover the exact value.
+        DEFAULT_RETRY_AFTER = 5
+
         def stream?
           ActiveModel::Type::Boolean.new.cast(request.parameters[:stream])
         end

@@ -140,6 +140,47 @@ class Skill::LoadableTest < ActiveSupport::TestCase
       "good SKILL.md should still load"
   end
 
+  test "reload_from_disk skips a duplicate-name SKILL.md without aborting the pass" do
+    # Two files declaring the same `name:` collide on the unique slug. The
+    # second one must be logged + skipped (RecordInvalid), not bubble out and
+    # abort the whole reload — one bad file shouldn't kill the pass.
+    dup = Pathname.new(@tmp).join("skills/io/filesystem-copy/SKILL.md")
+    dup.dirname.mkpath
+    dup.write(<<~MD)
+      ---
+      name: filesystem
+      description: A colliding duplicate.
+      category: io
+      ---
+      # Duplicate
+      Different body.
+    MD
+
+    paths = nil
+    assert_nothing_raised { paths = Skill.reload_from_disk }
+    assert_includes paths, dup.to_s
+    assert_equal 1, Skill.where(slug: "filesystem").count,
+      "duplicate slug must not create a second row"
+    assert Skill.exists?(slug: "filesystem"), "the first file should still load"
+  end
+
+  test "flush_fts_write resets body_digest on a non-StatementInvalid error so the next pass self-heals" do
+    Skill.destroy_all
+    skill = Skill.new(source_path: Pathname.new(@tmp).join("skills/io/filesystem/SKILL.md").to_s)
+
+    # Simulate the FTS write failing with something *other* than
+    # StatementInvalid (e.g. a connection-pool / IO error). Previously only
+    # StatementInvalid was rescued, leaving body_digest advanced with no FTS
+    # row, so load_from_path! would early-return forever.
+    boom = Class.new(StandardError)
+    with_singleton_method(skill, :reindex_fts_entry!, ->(**) { raise boom, "fts down" }) do
+      assert_raises(boom) { skill.load_from_path! }
+    end
+
+    assert_equal "", skill.reload.body_digest,
+      "body_digest must reset so the next reindex pass re-runs"
+  end
+
   test "body with run_shell inside fenced code upgrades security_level to medium" do
     Pathname.new(@tmp).join("skills/io/filesystem/SKILL.md").write(<<~MD)
       ---

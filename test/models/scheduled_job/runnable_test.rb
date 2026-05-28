@@ -1,6 +1,15 @@
 require "test_helper"
 
 class ScheduledJob::RunnableTest < ActiveSupport::TestCase
+  # Adapter that raises Llm::RateLimited mid-stream. Message#advance! catches
+  # this, flips the assistant to :rate_limited, and enqueues a background
+  # AdvanceJob — it does NOT re-raise — so run_now sees a *normal* return.
+  class RateLimitingAdapter
+    def stream(**)
+      raise Llm::RateLimited.new(retry_after: 30, message: "slow down")
+    end
+  end
+
   setup do
     @sj = scheduled_jobs(:daily_digest)
   end
@@ -87,5 +96,40 @@ class ScheduledJob::RunnableTest < ActiveSupport::TestCase
 
     assert run.succeeded?
     assert_nil run.output_truncated_at_bytes
+  end
+
+  test "rate-limited turn does NOT record a succeeded JobRun with empty output" do
+    run = nil
+    with_stubbed_llm(RateLimitingAdapter.new) { run = @sj.run_now }
+
+    assert_not run.succeeded?,
+               "a deferred (rate-limited) turn must not be captured as succeeded"
+    assert run.running?, "expected run to stay :running (deferred), was #{run.status}"
+    assert run.output.blank?, "deferred run should not carry hollow output"
+  end
+
+  test "rate-limited turn leaves the assistant message :rate_limited" do
+    with_stubbed_llm(RateLimitingAdapter.new) { @sj.run_now }
+
+    assistant = ChatSession.order(:created_at).last.messages.where(role: :assistant).last
+    assert assistant.rate_limited?, "assistant should be :rate_limited, was #{assistant.status}"
+  end
+
+  test "rate-limited turn tracks a run_deferred event and not run_succeeded" do
+    with_stubbed_llm(RateLimitingAdapter.new) { @sj.run_now }
+
+    actions = @sj.events.pluck(:action)
+    assert_includes actions, "scheduled_job_run_deferred"
+    assert_not_includes actions, "scheduled_job_run_succeeded"
+  end
+
+  test "rate-limited turn still advances the schedule" do
+    before = @sj.next_run_at
+
+    with_stubbed_llm(RateLimitingAdapter.new) { @sj.run_now }
+    @sj.reload
+
+    assert_not_equal before, @sj.next_run_at
+    assert_not_nil @sj.last_run_at
   end
 end

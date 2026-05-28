@@ -214,6 +214,91 @@ class Message::StreamableTest < ActiveSupport::TestCase
       "failed tool_calls must be treated as resolved (the is_error tool_result is already appended)"
   end
 
+  # Review issue #1 — the in-memory `iteration:` budget resets to 1 on every
+  # Llm::RateLimited retry (Message::AdvanceJob calls advance! with no
+  # iteration). A turn that keeps making tool progress between retries could
+  # therefore blow past the intended cap. tool_calls.count is the durable
+  # counter that survives retries: a fresh advance! (iteration: 1) on a message
+  # already over MAX_TOOL_CALLS must still raise.
+  test "advance! enforces a durable cumulative tool-call budget across retries" do
+    assistant = build_assistant
+    over_budget = Message::Streamable::MAX_TOOL_CALLS + 1
+    over_budget.times do |i|
+      assistant.tool_calls.create!(provider_tool_id: "toolu_#{i}", name: "read_file", source: :internal, status: :succeeded, input: {})
+    end
+
+    # iteration defaults to 1 — exactly what a post-rate-limit AdvanceJob retry
+    # re-enters with. The fresh recursion budget would NOT trip on its own here.
+    assert_raises(Llm::ToolLoopExceeded) { assistant.advance! }
+    assert_equal "failed", assistant.reload.status
+  end
+
+  test "advance! does NOT trip the durable budget at or below MAX_TOOL_CALLS" do
+    assistant = build_assistant
+    Message::Streamable::MAX_TOOL_CALLS.times do |i|
+      assistant.tool_calls.create!(provider_tool_id: "toolu_#{i}", name: "read_file", source: :internal, status: :succeeded, input: {})
+    end
+    fake_adapter = build_fake_adapter(
+      events: [
+        { type: :content_block_start, index: 0, block: { type: "text", text: "" } },
+        { type: :text_delta, index: 0, text: "ok" },
+        { type: :content_block_stop, index: 0 },
+        { type: :message_stop, finish_reason: "end_turn" }
+      ],
+      usage: { prompt_tokens: 1, completion_tokens: 1, cache_read_tokens: 0, cache_creation_tokens: 0, finish_reason: "end_turn" }
+    )
+    assistant.define_singleton_method(:llm_adapter) { fake_adapter }
+
+    assistant.advance!
+    assert_equal "completed", assistant.reload.status
+  end
+
+  # Review issue #3 — advance! is recursive, so a blown tool loop unwinds
+  # through every parent frame. Each frame's rescue must NOT re-record the
+  # failure: exactly one message_failed event and one error broadcast per turn.
+  test "advance! records a single :failed event for a blown tool loop" do
+    assistant = build_assistant
+    fake_adapter = build_fake_adapter(
+      events: [ { type: :message_stop, finish_reason: "tool_use" } ],
+      usage:  { prompt_tokens: 0, completion_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0, finish_reason: "tool_use" }
+    )
+    assistant.define_singleton_method(:llm_adapter)      { fake_adapter }
+    assistant.define_singleton_method(:needs_tool_loop?) { true }
+    assistant.define_singleton_method(:run_tool_calls!)  { nil }
+
+    assert_difference -> { Event.where(action: "message_failed", eventable: assistant).count }, +1 do
+      assert_raises(Llm::ToolLoopExceeded) { assistant.advance! }
+    end
+  end
+
+  test "advance! broadcasts a single error event for a blown tool loop" do
+    assistant = build_assistant
+    fake_adapter = build_fake_adapter(
+      events: [ { type: :message_stop, finish_reason: "tool_use" } ],
+      usage:  { prompt_tokens: 0, completion_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0, finish_reason: "tool_use" }
+    )
+    assistant.define_singleton_method(:llm_adapter)      { fake_adapter }
+    assistant.define_singleton_method(:needs_tool_loop?) { true }
+    assistant.define_singleton_method(:run_tool_calls!)  { nil }
+
+    error_broadcasts = 0
+    assistant.define_singleton_method(:broadcast_event) do |event|
+      error_broadcasts += 1 if event[:type] == :error
+    end
+
+    assert_raises(Llm::ToolLoopExceeded) { assistant.advance! }
+    assert_equal 1, error_broadcasts, "exactly one error broadcast per turn, not one per recursion frame"
+  end
+
+  # Review issue #4 — the adapter is built once per turn and reused across every
+  # advance! recursion (same memoization contract as enabled_skills).
+  test "llm_adapter is memoized across advance! iterations" do
+    assistant = build_assistant
+    a = assistant.send(:llm_adapter)
+    b = assistant.send(:llm_adapter)
+    assert_same a, b, "llm_adapter must be built once per Message instance"
+  end
+
   test "advance! handles tool_use input deltas and parses partial json" do
     assistant = build_assistant
     fake_adapter = build_fake_adapter(

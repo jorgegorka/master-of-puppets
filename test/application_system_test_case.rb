@@ -20,6 +20,9 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     fill_in "Email", with: user.email
     fill_in "Password", with: password
     click_button "Sign in"
-    assert_text "Dashboard"
+    # The primary navbar only renders for an authenticated session, so it is a
+    # layout-stable signal that sign-in succeeded (the dashboard heading text
+    # has changed across header redesigns; the nav landmark has not).
+    assert_selector "nav[aria-label='Primary']"
   end
 end

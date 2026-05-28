@@ -91,6 +91,27 @@ class Tool::InternalTest < ActiveSupport::TestCase
     assert_match(/path/, Tool::Internal.validation_error({}, schema))
   end
 
+  test "allowed_for an admin includes run_shell outside an API-token context" do
+    Current.api_token = nil
+    names = Tool::Internal.allowed_for(users(:admin)).map { |d| d[:name] }
+    assert_includes names, "run_shell"
+  end
+
+  test "allowed_for a non-admin drops run_shell" do
+    Current.api_token = nil
+    names = Tool::Internal.allowed_for(users(:member)).map { |d| d[:name] }
+    refute_includes names, "run_shell"
+  end
+
+  test "allowed_for drops run_shell for an admin in an API-token context" do
+    token, _raw = ApiToken.create_with_secret!(user: users(:admin), name: "api")
+    Current.api_token = token
+    names = Tool::Internal.allowed_for(users(:admin)).map { |d| d[:name] }
+    refute_includes names, "run_shell"
+  ensure
+    Current.api_token = nil
+  end
+
   test "Tool::Internal does not define Forbidden any more (T8)" do
     refute defined?(Tool::Internal::Forbidden), "Forbidden was never referenced — should be deleted"
   end

@@ -33,6 +33,11 @@ class SupervisorV3Test < ActiveSupport::TestCase
       "MOP_HOME"                 => @mop_home.to_s,
       "MOP_TMUX_SOCKET"          => @tmux_socket,
       "RAILS_ENV"                => Rails.env,
+      # Planted secrets: the shell.run allowlist test asserts none of these
+      # reach the child process spawned by ShellBridge#run.
+      "ANTHROPIC_API_KEY"        => "sk-ant-leak-canary",
+      "DATABASE_URL"             => "postgres://leak-canary",
+      "AWS_SECRET_ACCESS_KEY"    => "leak-canary",
       # Absolute-path override avoids zsh/login-shell rc files resetting
       # PATH inside the tmux-spawned worker shell and silently routing the
       # readiness-wait tests to the host's real `claude` binary.
@@ -229,6 +234,38 @@ class SupervisorV3Test < ActiveSupport::TestCase
     refute_nil response["result"], "ensure_pipe must not raise — got #{response.inspect}"
     assert_equal false,             response.dig("result", "ok")
     assert_equal "session missing", response.dig("result", "reason")
+  end
+
+  # SECURITY: ShellBridge#run must spawn the child with an allowlisted env and
+  # unsetenv_others: true so server secrets (API keys, DB URLs, MOP_* incl.
+  # MOP_SUPERVISOR_SOCKET) never reach the command. The supervisor's process
+  # env carries the planted canaries from setup; the child must not see them.
+  test "shell.run spawns the child with an allowlisted env that withholds secrets" do
+    # `env` with no args prints the full child environment. Absolute path so it
+    # resolves even though the test only relies on PATH for the lookup.
+    response = rpc(method: "shell.run",
+                   params: { command: "/usr/bin/env", cwd: @mop_home.to_s, timeout: 5 },
+                   timeout: 10)
+    result = response["result"]
+    refute_nil result, "shell.run should return a result, got #{response.inspect}"
+
+    stdout = result["stdout"].to_s
+    assert_equal 0, result["exit_code"], "env should exit cleanly; stderr=#{result['stderr'].inspect}"
+
+    %w[ANTHROPIC_API_KEY DATABASE_URL AWS_SECRET_ACCESS_KEY MOP_SUPERVISOR_SOCKET MOP_HOME].each do |secret|
+      refute_includes stdout, secret,
+        "child env must not contain #{secret} — leak via #{response.inspect}"
+    end
+    # The allowlist still forwards PATH so the command could be found at all.
+    assert_includes stdout, "PATH=", "PATH must survive the allowlist so commands resolve"
+  end
+
+  test "shell.run reaches the command via PATH despite unsetenv_others" do
+    response = rpc(method: "shell.run",
+                   params: { command: "echo allowlist-ok", cwd: @mop_home.to_s, timeout: 5 },
+                   timeout: 10)
+    assert_equal "allowlist-ok\n", response.dig("result", "stdout"),
+      "a bare command must still resolve via the forwarded PATH, got #{response.inspect}"
   end
 
   private

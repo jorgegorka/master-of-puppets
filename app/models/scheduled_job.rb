@@ -19,8 +19,35 @@ class ScheduledJob < ApplicationRecord
   class << self
     def run_all_due(now: Time.current)
       active.due(now).find_each do |job|
-        job.run_later
+        job.run_later if job.claim_for_run!(now: now)
       end
+    end
+  end
+
+  # Optimistically lease the row for a single run by pushing `next_run_at`
+  # forward to the next cron tick *before* the (multi-minute) LLM turn starts.
+  # `scheduler_tick` is concurrency-1, but that only serializes ticks — it does
+  # not span the work window, so without this a follow-up tick fired while the
+  # previous run is still streaming would re-select the same still-due row and
+  # enqueue a duplicate RunnerJob.
+  #
+  # The UPDATE is guarded on the snapshot we just read (`next_run_at: snapshot`),
+  # so two racing ticks can't both claim the same row — exactly one wins and
+  # gets `true`, the loser sees 0 rows affected and gets `false`. Idempotent and
+  # safe if the run later fails: `run_now`'s `advance_schedule` recomputes
+  # `next_run_at` from its own clock and the stale-run sweeper reclaims a row
+  # whose worker died mid-turn.
+  def claim_for_run!(now: Time.current)
+    snapshot = next_run_at
+    return false if snapshot.nil?
+
+    claimed = self.class.where(id: id, next_run_at: snapshot)
+                  .update_all(next_run_at: compute_next_run_at(from: now))
+    if claimed.positive?
+      reload
+      true
+    else
+      false
     end
   end
 

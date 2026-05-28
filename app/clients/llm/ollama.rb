@@ -10,76 +10,16 @@ module Llm
   # Events are normalized to the same hash shape yielded by Llm::Anthropic
   # and Llm::OpenAi so Message::Streamable#apply_stream_event! doesn't need
   # to branch on provider.
+  #
+  # The Anthropic-shape -> flat-shape translation, connection building, frame
+  # reassembly, and retry/backoff live in OpenaiCompatBase; this class supplies
+  # only the Ollama-specific hooks plus the NDJSON StreamState machine.
   class Ollama
     include Adapter
+    include OpenaiCompatBase
 
     DEFAULT_TIMEOUT  = Integer(ENV.fetch("MOP_OLLAMA_TIMEOUT", 120))
     DEFAULT_BASE_URL = "http://localhost:11434".freeze
-    # Soft cap on the NDJSON reassembly buffer. A misbehaving upstream that
-    # never sends a "\n" terminator would otherwise grow the buffer unbounded
-    # until the process OOMs. Tripping the cap aborts the request with
-    # Llm::Error.
-    MAX_BUFFER_BYTES = 4 * 1024 * 1024 # 4 MiB
-
-    def initialize(config)
-      @config = config
-      @conn   = build_connection
-    end
-
-    def stream(messages:, tools:, model:, system: nil, session_context: {}, &block)
-      payload = {
-        model:    model,
-        messages: to_ollama_messages(messages, system: system),
-        stream:   true
-      }
-      payload[:tools] = to_ollama_tools(tools) if tools.present?
-
-      state = StreamState.new(&block)
-      buffer = +""
-      overflowed = false
-
-      response = @conn.post("/api/chat") do |req|
-        # Ollama is unauthenticated by default; only send the header when
-        # the caller has configured a key (some hosted Ollama proxies do
-        # accept Bearer auth).
-        req.headers["Authorization"] = "Bearer #{@config.api_key}" if @config.api_key.present?
-        req.headers["Content-Type"]  = "application/json"
-        req.headers["Accept"]        = "application/x-ndjson"
-        req.body                     = JSON.generate(payload)
-        req.options.on_data          = lambda do |chunk, _size, _env|
-          next if overflowed
-
-          buffer << chunk.to_s
-          while (idx = buffer.index("\n"))
-            line = buffer[0...idx]
-            buffer.replace(buffer[(idx + 1)..] || "")
-            state.feed(line)
-          end
-
-          # Soft cap. Raising here is unreliable — net-http's read_chunk
-          # loop may swallow the exception depending on Ruby version. Set
-          # a flag, drain the rest of the response cheaply, then raise
-          # after the request returns.
-          if buffer.bytesize > MAX_BUFFER_BYTES
-            overflowed = true
-            buffer.clear
-          end
-        end
-      end
-
-      raise Llm::Error, "Ollama NDJSON buffer overflow (#{MAX_BUFFER_BYTES} bytes)" if overflowed
-
-      raise_for_status!(response)
-
-      state.feed(buffer) if buffer.length.positive?
-      state.flush!
-
-      state.usage_hash
-    rescue Llm::Error
-      raise
-    rescue Faraday::Error => e
-      raise Llm::Error, e.message
-    end
 
     def ping
       response = @conn.get("/api/tags")
@@ -93,123 +33,69 @@ module Llm
     end
 
     private
-      # Faraday doesn't raise on 4xx/5xx by default — keep parity with the
-      # OpenAI adapter and map non-2xx to our own error hierarchy. While a
-      # local Ollama instance won't return 429, Phase 7's openai-compatible
-      # scope means callers may route through a hosted/proxied Ollama
-      # gateway that *does* enforce rate limits — honor Retry-After there.
-      def raise_for_status!(response)
-        return if response.success?
-
-        if response.status == 429
-          retry_after = response.headers["retry-after"].to_i
-          retry_after = 30 if retry_after.zero?
-          raise Llm::RateLimited.new(retry_after: retry_after, message: "rate limited")
-        end
-
-        raise Llm::Error, "Ollama HTTP #{response.status}: #{response.body.to_s[0, 200]}"
+      def chat_path
+        "/api/chat"
       end
 
-      def build_connection
-        base = @config.base_url.presence || DEFAULT_BASE_URL
-        Faraday.new(url: base) do |f|
-          f.options.timeout      = DEFAULT_TIMEOUT
-          f.options.open_timeout = DEFAULT_TIMEOUT
-          f.headers["User-Agent"] = "master-of-puppets/phase-7"
-          f.adapter Faraday.default_adapter
-        end
+      def default_base_url
+        DEFAULT_BASE_URL
       end
 
-      # Translate Anthropic-shape messages (array-of-content-blocks) into the
-      # flat Ollama chat shape (closer to OpenAI but without tool_call_id).
-      # system: becomes a leading role:system entry; tool_use blocks become
-      # assistant.tool_calls; tool_result blocks become role:tool entries
-      # (Ollama doesn't address them by id — they're matched positionally).
-      def to_ollama_messages(messages, system:)
-        out = []
-        out << { role: "system", content: system } if system.present?
-
-        Array(messages).each do |m|
-          role    = m[:role] || m["role"]
-          blocks  = Array(m[:content] || m["content"])
-          # Plain string content arrives from upstream callers occasionally —
-          # treat it as a single text block to keep one code path.
-          blocks  = [ { "type" => "text", "text" => blocks.first } ] if blocks.length == 1 && blocks.first.is_a?(String)
-
-          case role.to_s
-          when "tool"
-            push_tool_results(out, blocks)
-          when "user"
-            text = collect_text(blocks)
-            # tool_result blocks can also arrive on a role:user turn
-            # (Anthropic canonical shape) — fan them out to role:tool entries.
-            push_tool_results(out, blocks)
-            out << { role: "user", content: text } unless text.empty?
-          when "assistant"
-            out << assistant_entry(blocks)
-          else
-            out << { role: role.to_s, content: collect_text(blocks) }
-          end
-        end
-        out
+      def provider_label
+        "Ollama"
       end
 
-      def assistant_entry(blocks)
-        text       = collect_text(blocks)
-        tool_calls = blocks.filter_map do |b|
-          next unless b.is_a?(Hash) && (b["type"] || b[:type]).to_s == "tool_use"
+      def buffer_label
+        "Ollama NDJSON"
+      end
 
-          {
-            function: {
-              name:      b["name"] || b[:name],
-              arguments: b["input"] || b[:input] || {}
-            }
+      def stream_payload(messages:, tools:, model:, system:)
+        payload = {
+          model:    model,
+          messages: to_flat_messages(messages, system: system),
+          stream:   true,
+          # Ollama reads max output tokens from options.num_predict, not a
+          # top-level max_tokens. Keep the cap consistent across all adapters
+          # while honoring Ollama's wire shape.
+          options:  { num_predict: OpenaiCompatBase::MAX_TOKENS }
+        }
+        payload[:tools] = to_flat_tools(tools) if tools.present?
+        payload
+      end
+
+      # Ollama is unauthenticated by default; only send the header when the
+      # caller has configured a key (some hosted Ollama proxies do accept
+      # Bearer auth).
+      def apply_auth_header!(req)
+        req.headers["Authorization"] = "Bearer #{@config.api_key}" if @config.api_key.present?
+      end
+
+      def accept_header
+        "application/x-ndjson"
+      end
+
+      def build_stream_state(&block)
+        StreamState.new(&block)
+      end
+
+      # Ollama's assistant turn always carries a string content (never null).
+      def assistant_content(text)
+        text
+      end
+
+      def assistant_tool_call(block)
+        {
+          function: {
+            name:      block["name"] || block[:name],
+            arguments: block["input"] || block[:input] || {}
           }
-        end
-
-        entry = { role: "assistant", content: text }
-        entry[:tool_calls] = tool_calls if tool_calls.any?
-        entry
+        }
       end
 
-      def push_tool_results(out, blocks)
-        blocks.each do |b|
-          next unless b.is_a?(Hash) && (b["type"] || b[:type]).to_s == "tool_result"
-
-          out << { role: "tool", content: stringify_tool_content(b["content"] || b[:content]) }
-        end
-      end
-
-      def collect_text(blocks)
-        blocks.filter_map do |b|
-          case b
-          when String then b
-          when Hash
-            type = (b["type"] || b[:type]).to_s
-            (b["text"] || b[:text]).to_s if type == "text"
-          end
-        end.join
-      end
-
-      def stringify_tool_content(content)
-        case content
-        when String then content
-        when nil    then ""
-        when Array  then content.map { |c| c.is_a?(Hash) ? (c["text"] || c[:text]).to_s : c.to_s }.join
-        else content.to_s
-        end
-      end
-
-      def to_ollama_tools(tools)
-        Array(tools).map do |t|
-          name        = t[:name] || t["name"]
-          description = t[:description] || t["description"]
-          schema      = t[:input_schema] || t["input_schema"] || { type: "object", properties: {} }
-          {
-            type:     "function",
-            function: { name: name, description: description.to_s, parameters: schema }
-          }
-        end
+      # Ollama doesn't address tool results by id — they're matched positionally,
+      # so the role:tool entry carries no tool_call_id.
+      def tool_result_entry(block)
+        { role: "tool", content: stringify_tool_content(block["content"] || block[:content]) }
       end
 
       # Per-stream state machine. Mirrors Llm::OpenAi::StreamState but adapted
@@ -328,7 +214,7 @@ module Llm
               next unless name
 
               # The id is opaque to Ollama (its wire format never carries
-              # tool_call_ids — see to_ollama_messages, which strips them on
+              # tool_call_ids — see #tool_result_entry, which strips them on
               # the way out) and is consumed only internally: Message::Streamable
               # stores it on tool_calls.provider_tool_id to correlate
               # tool_use ↔ tool_result. Any per-stream-unique value is

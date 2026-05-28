@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { Turbo } from "@hotwired/turbo-rails"
 
 // ⌘K / Ctrl-K palette. Searches across chats, memory, skills, jobs, and
 // missions via a JSON endpoint, then renders grouped results into the HUD.
@@ -113,7 +114,7 @@ export default class extends Controller {
     const item = this.flatItems[this.activeIndex]
     if (item) {
       this.close()
-      window.location.href = item.url
+      Turbo.visit(item.url)
     }
   }
 
@@ -155,7 +156,7 @@ export default class extends Controller {
         li.dataset.url = item.url
         li.addEventListener("click", () => {
           this.close()
-          window.location.href = item.url
+          Turbo.visit(item.url)
         })
 
         const kindBadge = document.createElement("span")

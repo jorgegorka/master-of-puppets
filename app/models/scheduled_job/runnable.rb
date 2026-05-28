@@ -15,9 +15,20 @@ module ScheduledJob::Runnable
     end
 
     begin
-      chat = run.chat_session
-      drive_assistant(chat)
-      capture_success(run, chat)
+      chat      = run.chat_session
+      assistant = drive_assistant(chat)
+      if assistant.reload.completed?
+        capture_success(run, chat)
+      else
+        # `Message#advance!` returns *normally* on Llm::RateLimited: it flips the
+        # assistant to :rate_limited and enqueues a background AdvanceJob that
+        # finishes the turn later. Capturing success here would record a
+        # "succeeded" JobRun with blank output while the real turn is still in
+        # flight. Leave the run :running (the deferred state) — the eventual turn
+        # output is captured when the background job re-drives it, and
+        # JobRun::SweepStaleJob reclaims it if the retry never lands.
+        capture_deferred(run, assistant)
+      end
     rescue StandardError => e
       capture_failure(run, e)
     end
@@ -57,6 +68,7 @@ module ScheduledJob::Runnable
         provider:       provider
       )
       assistant.advance!
+      assistant
     end
 
     def capture_success(run, chat)
@@ -83,6 +95,17 @@ module ScheduledJob::Runnable
                     cost_usd:   run.cost_usd.to_s,
                     tokens:     run.prompt_tokens.to_i + run.completion_tokens.to_i
       end
+    end
+
+    # The turn didn't finish synchronously (rate-limited → background retry, or
+    # still streaming). Leave the JobRun :running rather than recording a hollow
+    # success; the deferred turn carries the real output. Recorded as an event
+    # so the run row's stuck-in-:running state is explainable.
+    def capture_deferred(run, assistant)
+      track_event :run_deferred,
+                  job_run_id:       run.id,
+                  message_id:       assistant.id,
+                  assistant_status: assistant.status
     end
 
     def extract_text_output(assistant)

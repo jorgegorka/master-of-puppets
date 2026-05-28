@@ -37,6 +37,16 @@ module OpenaiCompat
       assert_equal "ollama", ModelInference.infer_provider("weirdvendor/something:latest")
     end
 
+    test "openai fine-tunes (ft: prefix, colon-bearing) route to openai, not ollama" do
+      assert_equal "openai", ModelInference.infer_provider("ft:gpt-4o:my-org::abc123")
+      assert_equal "openai", ModelInference.infer_provider("ft:gpt-4o-2024-08-06:acme::xyz")
+      assert_equal "openai", ModelInference.infer_provider("ft:gpt-3.5-turbo:org::id")
+    end
+
+    test "anthropic-base fine-tunes route to anthropic even with colons" do
+      assert_equal "anthropic", ModelInference.infer_provider("ft:claude-3-5-sonnet:org::id")
+    end
+
     test "unknown models fall through to the openai default" do
       assert_equal "openai", ModelInference.infer_provider("weirdmodel")
       assert_equal "openai", ModelInference.infer_provider("custom-thing-no-prefix")

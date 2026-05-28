@@ -4,10 +4,10 @@ class DashboardTest < ApplicationSystemTestCase
   test "dashboard updates when a JobRun finishes" do
     sign_in(users(:one))
     visit root_path
-    # The dashboard's eyebrow text ("Mission control") and the activity
-    # log section heading ("Activity") prove the page rendered before we
-    # start poking at JobRun state.
-    assert_text "Mission control"
+    # The "Agent Roster" and "Activity" section headings prove the dashboard
+    # rendered before we start poking at JobRun state. (The eyebrow text has
+    # changed across header redesigns; these section headings are stable.)
+    assert_text "Agent Roster"
     assert_text "Activity"
     job_runs(:succeeded_one).update!(status: :failed)
     # Status renders inside a .badge span, which CSS upper-cases via

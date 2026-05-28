@@ -16,7 +16,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
   test "create persists a new project and switches into it" do
     assert_difference "Current.user.projects.count", 1 do
       post projects_path, params: {
-        project: { name: "Side Repo", working_directory: Rails.root.to_s }
+        project: { name: "Side Repo", working_directory: Rails.root.join("storage/workspace").to_s }
       }
     end
     project = Current.user.projects.order(:created_at).last
@@ -35,10 +35,10 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
 
   test "update changes name + working_directory" do
     project = Current.user.projects.create!(
-      name: "Old", working_directory: Rails.root.to_s
+      name: "Old", working_directory: Rails.root.join("storage/workspace").to_s
     )
     patch project_path(project), params: {
-      project: { name: "Renamed", working_directory: Rails.root.to_s }
+      project: { name: "Renamed", working_directory: Rails.root.join("storage/workspace").to_s }
     }
     assert_redirected_to projects_path
     assert_equal "Renamed", project.reload.name
@@ -53,7 +53,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "destroy on a foreign project returns 404" do
-    foreign = Project.create!(user: users(:two), name: "Other", working_directory: Rails.root.to_s)
+    foreign = Project.create!(user: users(:two), name: "Other", working_directory: Rails.root.join("storage/workspace").to_s)
     delete project_path(foreign)
     assert_response :not_found
     assert Project.exists?(foreign.id)

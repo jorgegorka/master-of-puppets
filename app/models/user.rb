@@ -50,7 +50,7 @@ class User < ApplicationRecord
 
       projects.create!(
         name:              Rails.root.basename.to_s,
-        working_directory: Rails.root.to_s,
+        working_directory: Rails.application.config.x.mop_home.to_s,
         default:           true
       )
     end

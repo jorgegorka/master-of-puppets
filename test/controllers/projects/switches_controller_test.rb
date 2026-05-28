@@ -7,13 +7,13 @@ class Projects::SwitchesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "switching writes session[:project_id] for an owned project" do
-    side = users(:one).projects.create!(name: "Side", working_directory: Rails.root.to_s)
+    side = users(:one).projects.create!(name: "Side", working_directory: Rails.root.join("storage/workspace").to_s)
     post project_switch_path(side), headers: { "Referer" => projects_url }
     assert_equal side.id, session[:project_id]
   end
 
   test "switching to a foreign project returns 404" do
-    foreign = Project.create!(user: users(:two), name: "Other", working_directory: Rails.root.to_s)
+    foreign = Project.create!(user: users(:two), name: "Other", working_directory: Rails.root.join("storage/workspace").to_s)
     post project_switch_path(foreign)
     assert_response :not_found
     assert_nil session[:project_id]

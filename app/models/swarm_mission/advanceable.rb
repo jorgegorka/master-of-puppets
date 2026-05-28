@@ -2,25 +2,48 @@ module SwarmMission::Advanceable
   extend ActiveSupport::Concern
 
   class_methods do
+    # Fan out one advance per active mission instead of looping them all
+    # serially inside a single concurrency-limited orchestrator tick. A
+    # single slow mission used to drop the next tick (the loop job carries
+    # `on_conflict: :discard`) and starve every other mission; per-mission
+    # jobs isolate that blast radius. Oldest-advanced-first ordering means
+    # that even if the per-tick fan-out is bounded, no mission can be
+    # starved indefinitely.
     def advance_all_active
-      SwarmMission.active.each(&:advance!)
+      # .each, not find_each: find_each ignores (and warns on) the ORDER BY
+      # we rely on for fairness, and the active set is bounded by the number
+      # of in-flight missions — small enough to load in one query.
+      SwarmMission.active.least_recently_advanced.each(&:advance_later)
     end
   end
 
   def advance!
     return if planning? || resolved_terminally?
 
-    assignments.live.find_each do |asg|
-      process_assignment(asg)
-    end
+    with_lock do
+      # Re-check inside the lock: the orchestrator, DecompositionJob,
+      # cancel!, and unblock! can all race to advance the same mission.
+      # If another path resolved it (or a cancel landed) between the
+      # unlocked guard above and acquiring the row lock, bail — otherwise
+      # we'd re-drive a terminal mission's assignments.
+      return if resolved_terminally?
 
-    flag_stale_assignments!
-    transition_after_assignments
+      assignments.live.find_each do |asg|
+        process_assignment(asg)
+      end
+
+      flag_stale_assignments!
+      transition_after_assignments
+    end
+  end
+
+  def advance_later
+    Swarm::AdvanceMissionJob.perform_later(self)
   end
 
   private
     def resolved_terminally?
-      complete? || cancelled?
+      complete? || cancelled? || failed? || planning_failed?
     end
 
     def process_assignment(asg)
@@ -139,14 +162,7 @@ module SwarmMission::Advanceable
 
     def transition_after_assignments
       if assignments.where(state: %i[pending dispatched running blocked]).empty?
-        if assignments.where(state: :failed).any?
-          update!(state: :complete) # All-resolved-with-some-failures still terminal; UI surfaces failures
-          track_event :completion_failed, count: assignments.where(state: :failed).count
-        else
-          update!(state: :complete)
-          track_event :completed
-        end
-        SwarmEvent.log!(mission: self, kind: "completed", message: "All assignments resolved", data: {})
+        resolve_terminal_state!
       elsif dispatching? && assignments.where(state: :dispatched).none?
         update!(state: :executing) if assignments.where(state: :running).any?
       elsif blocked? && assignments.where(state: :blocked).empty?
@@ -160,5 +176,43 @@ module SwarmMission::Advanceable
         # Trigger ready dispatch if mode is :auto
         SwarmAssignment.dispatch_ready(mission: self) if auto?
       end
+    end
+
+    # Every assignment is resolved (completed/failed/cancelled). Pick the
+    # right terminal — or near-terminal — mission state:
+    #
+    #   * any completed assignment still flagged review_required → :reviewing
+    #     (await an operator; not yet terminal — clearing the flags lets a
+    #     later advance move on to :complete/:failed)
+    #   * at least one completed assignment, none awaiting review → :complete
+    #   * no completed assignments at all (every one failed/cancelled) →
+    #     :failed, so an all-failed mission is never mislabelled "complete"
+    def resolve_terminal_state!
+      if assignments.completed.where(review_required: true).any?
+        enter_reviewing! unless reviewing?
+      elsif assignments.completed.any?
+        complete_mission!
+      else
+        fail_mission!
+      end
+    end
+
+    def enter_reviewing!
+      update!(state: :reviewing)
+      track_event :reviewing, count: assignments.completed.where(review_required: true).count
+      SwarmEvent.log!(mission: self, kind: "reviewing",
+                      message: "Awaiting operator review", data: {})
+    end
+
+    def complete_mission!
+      update!(state: :complete)
+      track_event :completed
+      SwarmEvent.log!(mission: self, kind: "completed", message: "All assignments resolved", data: {})
+    end
+
+    def fail_mission!
+      update!(state: :failed)
+      track_event :failed, count: assignments.where(state: :failed).count
+      SwarmEvent.log!(mission: self, kind: "failed", message: "All assignments failed", data: {})
     end
 end

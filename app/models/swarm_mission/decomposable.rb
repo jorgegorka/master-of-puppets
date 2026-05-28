@@ -7,13 +7,18 @@ module SwarmMission::Decomposable
     return unless planning?
 
     @created_assignment_ids = []
-    raw  = run_conductor_turn
-    plan = parse_plan(raw)
-    validate_plan!(plan)
+    @conductor_chat = nil
+    raw      = run_conductor_turn
+    plan     = parse_plan(raw)
+    # One query for the whole roster instead of exists? + find_by! per entry
+    # (2N round-trips). Keyed by slug for O(1) lookup in both validation and
+    # the create loop.
+    profiles = AgentProfile.enabled.index_by(&:slug)
+    validate_plan!(plan, profiles)
 
     transaction do
       plan["assignments"].each do |entry|
-        profile = AgentProfile.find_by!(slug: entry.fetch("agent_slug"))
+        profile = profiles.fetch(entry.fetch("agent_slug"))
         deps    = Array(entry["depends_on"]).map { |i| @created_assignment_ids[i - 1] or raise "invalid depends_on index #{i}" }
         asg = assignments.create!(
           agent_profile:   profile,
@@ -31,6 +36,10 @@ module SwarmMission::Decomposable
                     data: { count: plan["assignments"].size })
   rescue => e
     Rails.logger.warn("[SwarmMission#decompose!] #{e.class}: #{e.message}")
+    # The conductor ChatSession (and its messages) is created up front, before
+    # parse/validate could raise. Tear it down so a failed decomposition never
+    # leaves an orphan session cluttering the user's chat list.
+    discard_conductor_chat!
     update!(state: :planning_failed)
     track_event :decomposition_failed, error: e.message.to_s.first(255)
     SwarmEvent.log!(mission: self, kind: "decomposition_failed", message: e.message, data: {})
@@ -42,7 +51,7 @@ module SwarmMission::Decomposable
 
   private
     def run_conductor_turn
-      chat = ChatSession.create!(
+      chat = @conductor_chat = ChatSession.create!(
         user:           user,
         title:          "Conductor decomposition: #{title}",
         model:          AgentProfile.first&.model    || "sonnet",
@@ -75,14 +84,22 @@ module SwarmMission::Decomposable
       JSON.parse(fenced)
     end
 
-    def validate_plan!(plan)
+    def discard_conductor_chat!
+      @conductor_chat&.destroy
+    rescue => e
+      # Cleanup is best-effort: a chat-session teardown blip must not mask the
+      # original decomposition failure we're already in the rescue for.
+      Rails.logger.warn("[SwarmMission#decompose!] conductor chat cleanup failed: #{e.class}: #{e.message}")
+    end
+
+    def validate_plan!(plan, profiles)
       raise "missing 'assignments' key" unless plan.is_a?(Hash) && plan["assignments"].is_a?(Array)
 
       plan["assignments"].each_with_index do |entry, idx|
         raise "assignment #{idx + 1}: missing agent_slug" if entry["agent_slug"].blank?
         raise "assignment #{idx + 1}: missing task"        if entry["task"].blank?
         slug = entry["agent_slug"]
-        unless AgentProfile.exists?(slug: slug, enabled: true)
+        unless profiles.key?(slug)
           raise "unknown agent_slug '#{slug}'"
         end
         Array(entry["depends_on"]).each do |dep|

@@ -2,6 +2,17 @@ module Message::Streamable
   extend ActiveSupport::Concern
 
   MAX_TOOL_ITERATIONS = 10
+  # Durable cousin of MAX_TOOL_ITERATIONS. The `iteration:` param is in-memory
+  # only, so a turn that keeps hitting Llm::RateLimited re-enters advance! via
+  # Message::AdvanceJob at iteration: 1 every time — resetting the recursion
+  # budget. ToolCall rows, by contrast, persist across those retries, so the
+  # cumulative count of tool calls this message has spawned is a budget that
+  # *can't* be reset by a retry. A turn that has already made this many tool
+  # calls (across every attempt) is treated as a runaway loop. Generous
+  # relative to MAX_TOOL_ITERATIONS so a legitimately tool-heavy single turn
+  # (many calls per iteration) isn't cut off — it only bites the pathological
+  # "make progress, get rate-limited, retry, repeat" case the param check misses.
+  MAX_TOOL_CALLS = MAX_TOOL_ITERATIONS * 5
   # Cap on a single skill body in the system prompt. A 5 MB skill would
   # otherwise blow past the provider's context window and 400 every call.
   MAX_SKILL_BODY_BYTES = 64_000
@@ -18,6 +29,9 @@ module Message::Streamable
   # survive that boundary would mean writing to a closed socket.
   def advance!(iteration: 1, sse_writer: nil)
     raise Llm::ToolLoopExceeded, "exceeded #{MAX_TOOL_ITERATIONS} tool iterations" if iteration > MAX_TOOL_ITERATIONS
+    # The durable budget. Unlike `iteration`, tool_calls.count is persisted, so
+    # it survives the rate-limit retry that re-enters advance! at iteration: 1.
+    raise Llm::ToolLoopExceeded, "exceeded #{MAX_TOOL_CALLS} cumulative tool calls" if tool_calls.count > MAX_TOOL_CALLS
 
     transition_to_streaming!
 
@@ -48,20 +62,30 @@ module Message::Streamable
     update!(status: :rate_limited, error_message: e.message)
     Message::AdvanceJob.set(wait: e.retry_after.seconds).perform_later(self)
   rescue StandardError => e
-    # Both mutations are part of one logical state change ("the turn failed
-    # and here is the audit row"). Wrapping them keeps half-applied state
-    # (status flipped to :failed with no matching event, or vice versa)
-    # impossible — same shape as the other state-transition methods.
-    transaction do
-      update!(status: :failed, error_message: e.message)
-      track_event :failed, error_class: e.class.name, error_message: e.message
+    # advance! is recursive: when the innermost frame raises (e.g. a blown tool
+    # loop), it records the failure and re-raises, which then unwinds through
+    # every parent advance! frame — each of which would otherwise re-run this
+    # rescue and record a *duplicate* :failed event + error broadcast. Record
+    # exactly once per turn: the first frame to land here flips the status to
+    # :failed; the parents see that and just re-raise.
+    if failed?
+      raise
+    else
+      # Both mutations are part of one logical state change ("the turn failed
+      # and here is the audit row"). Wrapping them keeps half-applied state
+      # (status flipped to :failed with no matching event, or vice versa)
+      # impossible — same shape as the other state-transition methods.
+      transaction do
+        update!(status: :failed, error_message: e.message)
+        track_event :failed, error_class: e.class.name, error_message: e.message
+      end
+      # Without this broadcast the JS chat controller never learns the turn
+      # failed: status flips to :failed in the DB but the rendered message
+      # still has .message--streaming and a "Streaming…" status node, so the
+      # UI appears to hang forever until reload.
+      broadcast_event(type: :error, message_id: id, message: e.message)
+      raise
     end
-    # Without this broadcast the JS chat controller never learns the turn
-    # failed: status flips to :failed in the DB but the rendered message
-    # still has .message--streaming and a "Streaming…" status node, so the
-    # UI appears to hang forever until reload.
-    broadcast_event(type: :error, message_id: id, message: e.message)
-    raise
   end
 
   def advance_later
@@ -103,8 +127,12 @@ module Message::Streamable
 
   private
 
+  # Memoized so a single turn builds the adapter once and reuses it across
+  # every advance! recursion (same rationale as `enabled_skills`). The adapter
+  # itself is provider-scoped and stateless per call, so one instance is safe
+  # for the whole turn.
   def llm_adapter
-    Llm::Client.for(provider: provider)
+    @llm_adapter ||= Llm::Client.for(provider: provider)
   end
 
   def cli_managed?
@@ -235,10 +263,15 @@ module Message::Streamable
 
   def run_tool_calls!
     tool_calls.where(status: :pending).find_each(&:execute)
+
+    # Index the tool_use_ids that already have a tool_result block once, up
+    # front, instead of re-scanning content_blocks per tool_call (O(n*m) →
+    # O(n+m)). The set is updated as we append so two tool_calls sharing an id
+    # still dedupe correctly within this pass.
+    appended_ids = existing_tool_result_ids
+
     tool_calls.where(status: :succeeded).find_each do |tc|
-      next if content_blocks.any? do |b|
-        b.is_a?(Hash) && b["type"] == "tool_result" && b["tool_use_id"] == tc.provider_tool_id
-      end
+      next if appended_ids.include?(tc.provider_tool_id)
 
       content_blocks << {
         "type" => "tool_result",
@@ -246,13 +279,12 @@ module Message::Streamable
         "content" => tc.output.is_a?(Hash) ? tc.output["content"].to_s : tc.output.to_s,
         "is_error" => false
       }
+      appended_ids << tc.provider_tool_id
     end
     # Also append a failed tool_result for any tool_calls that failed, so the
     # LLM sees the error and can decide what to do next.
     tool_calls.where(status: :failed).find_each do |tc|
-      next if content_blocks.any? do |b|
-        b.is_a?(Hash) && b["type"] == "tool_result" && b["tool_use_id"] == tc.provider_tool_id
-      end
+      next if appended_ids.include?(tc.provider_tool_id)
 
       content_blocks << {
         "type" => "tool_result",
@@ -260,8 +292,15 @@ module Message::Streamable
         "content" => tc.error_message.to_s,
         "is_error" => true
       }
+      appended_ids << tc.provider_tool_id
     end
     save!
+  end
+
+  def existing_tool_result_ids
+    content_blocks.filter_map do |b|
+      b["tool_use_id"] if b.is_a?(Hash) && b["type"] == "tool_result"
+    end.to_set
   end
 
   def finalize!(usage)

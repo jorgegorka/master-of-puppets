@@ -21,4 +21,26 @@ class ChatSession < ApplicationRecord
   scope :pinned_first, -> {
     left_joins(:pin_record).order(Arel.sql("chat_session_pins.id IS NULL"), last_active_at: :desc)
   }
+
+  # Records the user's turn, opens a pending assistant turn, and kicks off the
+  # streaming loop in the background. Returns the assistant Message so callers
+  # (the chat UI) can render it as the streaming target.
+  def ask(content)
+    messages.create!(
+      role:           :user,
+      content_blocks: [ { type: "text", text: content } ],
+      status:         :completed,
+      model:          model,
+      provider:       provider
+    )
+    assistant = messages.create!(
+      role:           :assistant,
+      content_blocks: [],
+      status:         :pending,
+      model:          model,
+      provider:       provider
+    )
+    assistant.advance_later
+    assistant
+  end
 end

@@ -115,6 +115,29 @@ module SwarmAssignment::Dispatchable
     track_event :unblocked
   end
 
+  # Operator-driven kanban transition. The controller hands us the raw,
+  # stringly-typed params from the board; the model owns the meaning of each
+  # one and the precondition guards (dispatch!/cancel!/unblock! each no-op
+  # when the assignment isn't in a legal source state). Anything we don't
+  # recognise is ignored rather than raising, so a stale board POST can't
+  # 500 the request.
+  def transition_to(state, operator_input: nil)
+    if operator_input.present?
+      unblock!(operator_input: operator_input)
+    else
+      case state
+      when "dispatched" then dispatch! if pending?
+      when "cancelled"  then cancel!
+      end
+    end
+  end
+
+  # Operator toggling the "needs review" flag from the board. Accepts the raw
+  # checkbox value ("true"/"false") so the controller stays free of casting.
+  def set_review_required(value)
+    update!(review_required: ActiveModel::Type::Boolean.new.cast(value))
+  end
+
   private
     def kickoff_prompt
       format(KICKOFF_TEMPLATE, task: task)

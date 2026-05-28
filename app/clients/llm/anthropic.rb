@@ -15,7 +15,10 @@ module Llm
     def stream(messages:, tools:, model:, system: nil, session_context: {}, &block)
       raw = @client.messages.stream(
         model:      model,
-        max_tokens: 8_192,
+        # Shared, ENV-tunable cap (MOP_LLM_MAX_TOKENS) so all three streaming
+        # adapters agree on a per-turn output budget instead of this adapter
+        # silently hardcoding 8192 while OpenAI/Ollama sent none.
+        max_tokens: OpenaiCompatBase::MAX_TOKENS,
         messages:   messages,
         tools:      tools.presence,
         system:     system.presence

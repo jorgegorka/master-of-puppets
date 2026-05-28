@@ -14,7 +14,7 @@ class SwarmAssignmentTest < ActiveSupport::TestCase
     assert_equal [],    a.depends_on
   end
 
-  test "ready scope = pending && depends_on satisfied" do
+  test ".ready = pending && depends_on satisfied" do
     mission = swarm_missions(:alpha)
     first = SwarmAssignment.create!(swarm_mission: mission,
                                     agent_profile: agent_profiles(:backend),
@@ -25,9 +25,26 @@ class SwarmAssignmentTest < ActiveSupport::TestCase
     not_ready = SwarmAssignment.create!(swarm_mission: mission,
                                         agent_profile: agent_profiles(:frontend),
                                         task: "T3", depends_on: [ ready.id ])
-    result = SwarmAssignment.ready
+    result = mission.assignments.ready
     assert_includes result, ready
     refute_includes result, not_ready
+  end
+
+  test ".ready scopes the completed-id lookup to the receiver relation (not the whole table)" do
+    mission = swarm_missions(:alpha)
+    other   = SwarmMission.create!(title: "Other", goal: "G", project: projects(:one_default))
+
+    # A completed assignment in ANOTHER mission whose id happens to be listed
+    # as this assignment's dependency must NOT make it ready — the completed
+    # set is plucked from the mission's own assignments only.
+    foreign_completed = SwarmAssignment.create!(swarm_mission: other,
+                                                agent_profile: agent_profiles(:backend),
+                                                task: "elsewhere", state: :completed)
+    waiting = SwarmAssignment.create!(swarm_mission: mission,
+                                      agent_profile: agent_profiles(:frontend),
+                                      task: "T", depends_on: [ foreign_completed.id ])
+
+    refute_includes mission.assignments.ready, waiting
   end
 
   test "strips checkpoint sentinels from task on save (prompt-injection guard)" do

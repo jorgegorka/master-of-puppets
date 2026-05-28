@@ -1,23 +1,27 @@
+# All fixture users share the password "supersecret123". The bcrypt digest is
+# precomputed (rather than `BCrypt::Password.create(...)` per load) so the value
+# is stable: tests can sign in via ControllerSignInHelpers#sign_in_as without
+# mutating the row, keeping updated_at / audit assertions trustworthy.
 one:
   email: jorge@example.test
-  password_digest: <%= BCrypt::Password.create("supersecret123") %>
+  password_digest: &default_password_digest "$2a$12$npaS72IuFyhQppUL04rg..44lZ4PIII8wNBifLmc00uqvaUyRQH3q"
   role: 1
   single_user_bootstrap: true
 
 member:
   email: member@example.test
-  password_digest: <%= BCrypt::Password.create("supersecret123") %>
+  password_digest: *default_password_digest
   role: 0
   single_user_bootstrap: false
 
 admin:
   email: admin@example.test
-  password_digest: <%= BCrypt::Password.create("supersecret123") %>
+  password_digest: *default_password_digest
   role: 1
   single_user_bootstrap: false
 
 two:
   email: two@example.test
-  password_digest: <%= BCrypt::Password.create("supersecret123") %>
+  password_digest: *default_password_digest
   role: 0
   single_user_bootstrap: false

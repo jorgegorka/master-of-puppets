@@ -1,6 +1,8 @@
 require "test_helper"
 
 class SwarmMission::AdvanceableTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     Current.user = users(:one)
     AgentProfile.refresh_from_yaml!
@@ -103,18 +105,65 @@ class SwarmMission::AdvanceableTest < ActiveSupport::TestCase
     assert_predicate asg.reload, :completed?
   end
 
-  test "advance! with all assignments failed emits swarm_mission_completion_failed event" do
+  test "advance! with all assignments failed reaches :failed (not :complete) and emits swarm_mission_failed event" do
     mission = swarm_missions(:alpha); mission.update!(state: :executing)
-    asg = SwarmAssignment.create!(swarm_mission: mission,
-                                  agent_profile: AgentProfile.find_by!(slug: "backend"),
-                                  task: "T", state: :failed)
+    SwarmAssignment.create!(swarm_mission: mission,
+                            agent_profile: AgentProfile.find_by!(slug: "backend"),
+                            task: "T", state: :failed)
+
+    with_singleton_method(Swarm::TmuxBridge, :close_worker, ->(_a) { nil }) do
+      mission.advance!
+    end
+
+    assert_predicate mission.reload, :failed?
+    assert_not mission.complete?, "all-failed mission must not be mislabelled :complete"
+    assert_equal "swarm_mission_failed", mission.events.last.action
+    assert_equal 1, SwarmEvent.where(swarm_mission: mission, kind: "failed").count
+  end
+
+  test "advance! with a mix of completed and failed assignments reaches :complete" do
+    mission = swarm_missions(:alpha); mission.update!(state: :executing)
+    SwarmAssignment.create!(swarm_mission: mission,
+                            agent_profile: AgentProfile.find_by!(slug: "backend"),
+                            task: "ok", state: :completed)
+    SwarmAssignment.create!(swarm_mission: mission,
+                            agent_profile: AgentProfile.find_by!(slug: "frontend"),
+                            task: "nope", state: :failed)
 
     with_singleton_method(Swarm::TmuxBridge, :close_worker, ->(_a) { nil }) do
       mission.advance!
     end
 
     assert_predicate mission.reload, :complete?
-    assert_equal "swarm_mission_completion_failed", mission.events.last.action
+  end
+
+  test "advance! with a completed assignment flagged review_required enters :reviewing, not :complete" do
+    mission = swarm_missions(:alpha); mission.update!(state: :executing)
+    SwarmAssignment.create!(swarm_mission: mission,
+                            agent_profile: AgentProfile.find_by!(slug: "backend"),
+                            task: "T", state: :completed, review_required: true)
+
+    with_singleton_method(Swarm::TmuxBridge, :close_worker, ->(_a) { nil }) do
+      mission.advance!
+    end
+
+    assert_predicate mission.reload, :reviewing?
+    assert_equal 1, SwarmEvent.where(swarm_mission: mission, kind: "reviewing").count
+  end
+
+  test "advance! moves a :reviewing mission to :complete once review_required flags are cleared" do
+    mission = swarm_missions(:alpha); mission.update!(state: :executing)
+    asg = SwarmAssignment.create!(swarm_mission: mission,
+                                  agent_profile: AgentProfile.find_by!(slug: "backend"),
+                                  task: "T", state: :completed, review_required: true)
+    with_singleton_method(Swarm::TmuxBridge, :close_worker, ->(_a) { nil }) do
+      mission.advance!
+    end
+    assert_predicate mission.reload, :reviewing?
+
+    asg.update!(review_required: false)
+    mission.advance!
+    assert_predicate mission.reload, :complete?
   end
 
   test "apply_stanza skips post-completion stanzas when buffer contains two checkpoints and first is done" do
@@ -330,15 +379,47 @@ class SwarmMission::AdvanceableTest < ActiveSupport::TestCase
     assert_predicate mission.reload, :blocked?
   end
 
-  test ".advance_all_active processes every non-terminal mission" do
-    m1 = swarm_missions(:alpha);     m1.update!(state: :executing)
-    swarm_missions(:alpha_cancelled)  # already cancelled, will be filtered by .active
-    called_on = []
-    with_singleton_method(SwarmMission, :active, -> { [ m1 ] }) do
-      with_singleton_method(m1, :advance!, -> { called_on << m1 }) do
-        SwarmMission.advance_all_active
-      end
+  test ".advance_all_active fans out one per-mission advance job for every active mission" do
+    m1 = swarm_missions(:alpha);          m1.update!(state: :executing)
+    swarm_missions(:alpha_cancelled)      # terminal, filtered by .active
+
+    assert_enqueued_with(job: Swarm::AdvanceMissionJob, args: [ m1 ]) do
+      SwarmMission.advance_all_active
     end
-    assert_equal [ m1 ], called_on
+  end
+
+  test ".advance_all_active does not enqueue advances for terminal missions" do
+    swarm_missions(:alpha).update!(state: :failed)
+    swarm_missions(:alpha_cancelled)
+
+    assert_no_enqueued_jobs only: Swarm::AdvanceMissionJob do
+      SwarmMission.advance_all_active
+    end
+  end
+
+  test "advance_later enqueues Swarm::AdvanceMissionJob for the mission" do
+    mission = swarm_missions(:alpha); mission.update!(state: :executing)
+    assert_enqueued_with(job: Swarm::AdvanceMissionJob, args: [ mission ]) do
+      mission.advance_later
+    end
+  end
+
+  test "advance! is idempotent under a concurrent-style double advance (re-checks terminal state in lock)" do
+    mission = swarm_missions(:alpha); mission.update!(state: :executing)
+    SwarmAssignment.create!(swarm_mission: mission,
+                            agent_profile: AgentProfile.find_by!(slug: "backend"),
+                            task: "T", state: :completed)
+
+    with_singleton_method(Swarm::TmuxBridge, :close_worker, ->(_a) { nil }) do
+      mission.advance!
+      # Second advance simulates an overlapping orchestrator tick landing
+      # after the first already resolved the mission. It must be a no-op and
+      # must not emit a duplicate "completed" SwarmEvent.
+      SwarmMission.find(mission.id).advance!
+    end
+
+    assert_predicate mission.reload, :complete?
+    assert_equal 1, SwarmEvent.where(swarm_mission: mission, kind: "completed").count
+    assert_equal 1, mission.events.where(action: "swarm_mission_completed").count
   end
 end

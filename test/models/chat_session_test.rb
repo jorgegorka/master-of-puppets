@@ -1,6 +1,8 @@
 require "test_helper"
 
 class ChatSessionTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   test "active scope excludes archived" do
     session = chat_sessions(:one)
     session.archive
@@ -27,6 +29,24 @@ class ChatSessionTest < ActiveSupport::TestCase
     assert session.reload.pinned?
     session.unpin
     refute session.reload.pinned?
+  end
+
+  test "ask creates a completed user message and a pending assistant message and enqueues advance" do
+    session = chat_sessions(:one)
+    assistant = nil
+    assert_enqueued_with(job: Message::AdvanceJob) do
+      assert_difference -> { session.messages.count }, +2 do
+        assistant = session.ask("Hello world")
+      end
+    end
+
+    assert assistant.assistant?
+    assert assistant.pending?
+    assert_equal [], assistant.content_blocks
+
+    user_message = session.messages.where(role: :user).ordered.last
+    assert user_message.completed?
+    assert_equal "Hello world", user_message.content_blocks.first["text"]
   end
 
   test "fork copies messages up through cursor and references parent" do

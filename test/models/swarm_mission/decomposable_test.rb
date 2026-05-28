@@ -42,6 +42,32 @@ class SwarmMission::DecomposableTest < ActiveSupport::TestCase
     assert_predicate mission.reload, :planning_failed?
   end
 
+  test "decompose! failure leaves no orphan conductor ChatSession" do
+    mission = swarm_missions(:alpha)
+    # Bad JSON raises after run_conductor_turn has already created the
+    # conductor session — the rescue must tear it down.
+    LlmStubs.with_decomposition("not json at all") do
+      assert_no_difference -> { ChatSession.count } do
+        mission.decompose!
+      end
+    end
+    assert_predicate mission.reload, :planning_failed?
+    assert_nil ChatSession.find_by("title LIKE ?", "Conductor decomposition:%")
+  end
+
+  test "decompose! success keeps the conductor ChatSession (no spurious cleanup)" do
+    mission = swarm_missions(:alpha)
+    LlmStubs.with_decomposition({
+      decomposition_notes: "Plan",
+      assignments: [ { agent_slug: "backend", task: "T1", rationale: "R", depends_on: [], review_required: false } ]
+    }) do
+      assert_difference -> { ChatSession.count }, 1 do
+        mission.decompose!
+      end
+    end
+    assert_predicate mission.reload, :dispatching?
+  end
+
   test "decompose! rejects unknown agent_slug with a clear error event" do
     mission = swarm_missions(:alpha)
     LlmStubs.with_decomposition({

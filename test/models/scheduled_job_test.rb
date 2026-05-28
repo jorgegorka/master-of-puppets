@@ -67,4 +67,31 @@ class ScheduledJobTest < ActiveSupport::TestCase
     assert_not_nil sj.next_run_at
     assert sj.next_run_at > Time.current
   end
+
+  test "claim_for_run! advances next_run_at forward (leases the row)" do
+    job    = scheduled_jobs(:hourly_lint)   # next_run_at: 5 minutes ago
+    before = job.next_run_at
+
+    assert job.claim_for_run!, "first claim should succeed"
+    assert_operator job.next_run_at, :>, before, "claim must push next_run_at forward"
+  end
+
+  test "claim_for_run! is idempotent — a second claim on the now-future row no-ops" do
+    job = scheduled_jobs(:hourly_lint)
+    assert job.claim_for_run!, "first claim wins"
+    leased = job.next_run_at
+
+    # A stale snapshot (the original past time) no longer matches the row, so a
+    # racing tick's claim finds 0 rows and returns false without re-leasing.
+    other = ScheduledJob.find(job.id)
+    other.next_run_at = 5.minutes.ago
+    assert_not other.claim_for_run!, "stale-snapshot claim must lose the race"
+    assert_equal leased, job.reload.next_run_at, "next_run_at must not move twice"
+  end
+
+  test "claim_for_run! returns false when next_run_at is nil" do
+    job = scheduled_jobs(:hourly_lint)
+    job.update_column(:next_run_at, nil)
+    assert_not job.claim_for_run!
+  end
 end

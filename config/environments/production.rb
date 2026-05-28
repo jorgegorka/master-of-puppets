@@ -80,11 +80,26 @@ Rails.application.configure do
   config.active_record.attributes_for_inspect = [ :id ]
 
   # Enable DNS rebinding protection and other `Host` header attacks.
-  # config.hosts = [
-  #   "example.com",     # Allow requests from example.com
-  #   /.*\.example\.com/ # Allow requests from subdomains like `www.example.com`
-  # ]
   #
-  # Skip DNS rebinding protection for the default health check endpoint.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  # Drive the allow-list from MOP_APP_HOST (comma-separated; each entry may be a
+  # bare host or a regexp source wrapped in slashes, e.g. "/.*\.example\.com/").
+  # When the var is unset we stay permissive (no host check) but log a warning,
+  # so existing deploys that never set it keep booting unchanged. The health
+  # check at /up is always excluded so probes work regardless of Host header.
+  config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+
+  if (app_hosts = ENV["MOP_APP_HOST"]).present?
+    config.hosts = app_hosts.split(",").map(&:strip).reject(&:blank?).map do |host|
+      if host.start_with?("/") && host.end_with?("/") && host.length > 1
+        Regexp.new(host[1..-2])
+      else
+        host
+      end
+    end
+  else
+    Rails.logger.warn(
+      "[host-authorization] MOP_APP_HOST is unset; accepting any Host header. " \
+      "Set MOP_APP_HOST (comma-separated hosts) to enable DNS-rebinding protection."
+    )
+  end
 end

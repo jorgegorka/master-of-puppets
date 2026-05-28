@@ -10,6 +10,13 @@ module Mcp
     DEFAULT_TIMEOUT     = Integer(ENV.fetch("MOP_MCP_HTTP_TIMEOUT", 10))
     MAX_RESPONSE_BYTES  = Integer(ENV.fetch("MOP_MCP_MAX_RESPONSE_BYTES", 4 * 1024 * 1024))
 
+    # Raised mid-stream once the running byte total crosses MAX_RESPONSE_BYTES,
+    # so a slow-drip server can't keep us buffering up to the read-timeout
+    # window. Caught in json_rpc and re-raised as the familiar RuntimeError so
+    # callers see the same "response too large" shape regardless of which guard
+    # tripped (incremental vs. post-hoc).
+    class ResponseTooLarge < StandardError; end
+
     def initialize(server)
       @server    = server
       @pinned_ip = OutboundGuard.allowed!(server.url)
@@ -49,7 +56,10 @@ module Mcp
       pinned_ip = @pinned_ip
       Faraday.new(url: @server.url) do |f|
         f.request :json
-        f.response :json, content_type: /\bjson$/
+        # NB: no `f.response :json` — we stream the body via req.options.on_data
+        # (to enforce MAX_RESPONSE_BYTES incrementally) and JSON.parse the
+        # accumulated buffer ourselves in json_rpc. The response middleware
+        # would only see the empty/streamed body and double-parse.
         f.options.timeout      = DEFAULT_TIMEOUT
         f.options.open_timeout = DEFAULT_TIMEOUT
         f.headers["User-Agent"] = "master-of-puppets/phase-4"
@@ -85,29 +95,51 @@ module Mcp
     end
 
     def json_rpc(method, params = {})
-      body     = { jsonrpc: "2.0", id: SecureRandom.hex(4), method: method, params: params }
-      response = @conn.post("", body)
+      payload  = { jsonrpc: "2.0", id: SecureRandom.hex(4), method: method, params: params }
+      buffer   = String.new(encoding: Encoding::BINARY)
+
+      # Defense against a hostile or misconfigured MCP server returning a huge
+      # body. We stream the response and enforce the byte cap *incrementally*
+      # via on_data: a slow-drip server that under-reports (or omits)
+      # Content-Length can no longer keep us buffering all the way to the read
+      # timeout — the moment the running total crosses MAX_RESPONSE_BYTES we
+      # raise and tear the connection down. The Content-Length advisory below
+      # still short-circuits a server that *announces* an oversized body before
+      # we read a single chunk.
+      response = @conn.post("") do |req|
+        req.body = payload
+        req.options.on_data = lambda do |chunk, overall_size, _env|
+          buffer << chunk.b
+          if overall_size > MAX_RESPONSE_BYTES
+            raise ResponseTooLarge, "MCP #{method} response too large: streamed #{overall_size} bytes (cap #{MAX_RESPONSE_BYTES})"
+          end
+        end
+      end
       raise "MCP #{method} HTTP #{response.status}" unless response.success?
 
-      # Defense against a hostile or misconfigured MCP server returning a
-      # huge body. The Content-Length advisory bails before we touch the
-      # parsed body; the ObjectSpace check on the parsed payload catches
-      # under-reported / streaming responses. Net::HTTP buffers the body
-      # before Faraday's :json middleware parses it, so the real OOM-strict
-      # bound is the read timeout (MOP_MCP_HTTP_TIMEOUT) × bandwidth.
       declared = response.headers["content-length"]&.to_i
       if declared && declared > MAX_RESPONSE_BYTES
         raise "MCP #{method} response too large: declared #{declared} bytes (cap #{MAX_RESPONSE_BYTES})"
       end
-
-      raw_size = response.body.is_a?(String) ? response.body.bytesize : response.body.to_json.bytesize
-      if raw_size > MAX_RESPONSE_BYTES
-        raise "MCP #{method} response too large: #{raw_size} bytes (cap #{MAX_RESPONSE_BYTES})"
+      if buffer.bytesize > MAX_RESPONSE_BYTES
+        raise "MCP #{method} response too large: #{buffer.bytesize} bytes (cap #{MAX_RESPONSE_BYTES})"
       end
 
-      raise "MCP #{method} error: #{response.body['error']}" if response.body.is_a?(Hash) && response.body["error"]
+      parsed = parse_body(buffer)
+      raise "MCP #{method} error: #{parsed['error']}" if parsed.is_a?(Hash) && parsed["error"]
 
-      response.body.is_a?(Hash) ? response.body["result"] : response.body
+      parsed.is_a?(Hash) ? parsed["result"] : parsed
+    rescue ResponseTooLarge => e
+      # Surface the same RuntimeError shape callers already rescue, regardless
+      # of which guard (incremental vs. declared/post-hoc) tripped.
+      raise e.message
+    end
+
+    def parse_body(buffer)
+      return {} if buffer.empty?
+      JSON.parse(buffer.force_encoding(Encoding::UTF_8))
+    rescue JSON::ParserError
+      buffer
     end
   end
 end

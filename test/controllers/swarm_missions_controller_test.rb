@@ -24,9 +24,9 @@ class SwarmMissionsControllerTest < ActionDispatch::IntegrationTest
   test "create stores working_directory when provided" do
     post swarm_missions_path,
          params: { swarm_mission: { title: "M", goal: "G", mode: "auto",
-                                    working_directory: Rails.root.to_s } }
+                                    working_directory: Rails.root.join("storage/workspace").to_s } }
     mission = SwarmMission.order(:id).last
-    assert_equal Rails.root.to_s, mission.working_directory
+    assert_equal Rails.root.join("storage/workspace").to_s, mission.working_directory
   end
 
   test "create re-renders new when working_directory is invalid" do

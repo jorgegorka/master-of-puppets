@@ -76,8 +76,24 @@ module Llm
         argv
       end
 
+      # Env vars the `claude` CLI legitimately needs to run: PATH to find its
+      # own helpers, HOME to locate ~/.claude credentials, plus locale/term so
+      # the Ink renderer behaves. Everything else (ANTHROPIC_API_KEY, DB URLs,
+      # MOP_SUPERVISOR_SOCKET, RAILS_MASTER_KEY, AWS_*, …) is deliberately
+      # withheld — see build_env's unsetenv_others.
+      ENV_ALLOWLIST = %w[PATH HOME LANG TERM].freeze
+      LOCALE_PREFIX = "LC_".freeze
+
+      # popen3 MERGES the returned hash over the FULL parent env, so returning
+      # only CLAUDE_CODE_OAUTH_TOKEN would still leak ANTHROPIC_API_KEY,
+      # DATABASE_URL, MOP_SUPERVISOR_SOCKET and every other server secret into
+      # the spawned `claude`. Build an explicit allowlisted env instead and
+      # pair it with unsetenv_others: true at the spawn site so the child sees
+      # ONLY these vars. CLAUDE_CODE_OAUTH_TOKEN is added when present so the
+      # CLI can authenticate via subscription OAuth.
       def build_env
-        env = {}
+        env = ENV.slice(*ENV_ALLOWLIST)
+        env.merge!(ENV.select { |k, _| k.start_with?(LOCALE_PREFIX) })
         env["CLAUDE_CODE_OAUTH_TOKEN"] = @oauth_token if @oauth_token
         env
       end
@@ -118,7 +134,7 @@ module Llm
       end
 
       def run_cli(argv:, env:, cwd:, stdin_data:, state:)
-        Open3.popen3(env, *argv, chdir: cwd) do |stdin, stdout, stderr, wait|
+        Open3.popen3(env, *argv, chdir: cwd, unsetenv_others: true) do |stdin, stdout, stderr, wait|
           stdin.write(stdin_data)
           stdin.close
 

@@ -49,8 +49,11 @@ end
 # we drive the real sign-in flow — same path the user takes — and inherit the
 # signed session cookie from the response.
 module ControllerSignInHelpers
+  # Every fixture user shares the password "supersecret123" (its bcrypt digest is
+  # baked into test/fixtures/users.yml). We POST that known password through the
+  # real sign-in flow instead of mutating the user — keeping updated_at / audit /
+  # password-change assertions trustworthy for the test under inspection.
   def sign_in_as(user, password: "supersecret123")
-    user.update!(password: password)
     post session_path, params: { email: user.email, password: password }
   end
 end

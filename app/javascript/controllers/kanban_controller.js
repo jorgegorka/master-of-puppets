@@ -39,5 +39,18 @@ export default class extends Controller {
       headers: { "Accept": "text/vnd.turbo-stream.html, text/html" },
       body: form
     })
+      .then((res) => {
+        // The server rejects illegal transitions. Without this guard the card
+        // stays in the new column while the DB never moved — a silent desync.
+        if (!res.ok) this.revert(evt)
+      })
+      .catch(() => this.revert(evt))
+  }
+
+  // Put the card back where it started before the drag.
+  revert(evt) {
+    const { item, from, oldIndex } = evt
+    const reference = from.children[oldIndex] || null
+    from.insertBefore(item, reference)
   }
 }

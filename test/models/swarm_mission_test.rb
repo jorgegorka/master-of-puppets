@@ -39,8 +39,8 @@ class SwarmMissionTest < ActiveSupport::TestCase
   end
 
   test "effective_working_directory uses explicit working_directory as an override" do
-    m = SwarmMission.create!(title: "X", goal: "Y", working_directory: Rails.root.to_s)
-    assert_equal Rails.root.to_s, m.effective_working_directory
+    m = SwarmMission.create!(title: "X", goal: "Y", working_directory: Rails.root.join("storage/workspace").to_s)
+    assert_equal Rails.root.join("storage/workspace").to_s, m.effective_working_directory
   end
 
   test "rejects relative working_directory" do

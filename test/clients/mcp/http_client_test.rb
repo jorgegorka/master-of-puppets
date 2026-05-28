@@ -87,6 +87,36 @@ class Mcp::HttpClientTest < ActiveSupport::TestCase
     assert_match(/response too large/i, err.message)
   end
 
+  test "oversized body streamed without a Content-Length still trips the incremental cap" do
+    # A slow-drip / lying server can omit Content-Length so the declared-length
+    # advisory never fires. The on_data byte counter must abort mid-stream once
+    # the running total crosses MAX_RESPONSE_BYTES rather than buffering up to
+    # the read-timeout window.
+    cap  = Mcp::HttpClient::MAX_RESPONSE_BYTES
+    huge = { jsonrpc: "2.0", id: "x", result: { "tools" => [ { "name" => "x", "description" => "y" * (cap + 1) } ] } }.to_json
+    WebMock.stub_request(:post, @url).to_return(
+      status:  200,
+      headers: { "Content-Type" => "application/json" }, # deliberately no Content-Length
+      body:    huge
+    )
+    err = assert_raises(RuntimeError) { Mcp::HttpClient.new(@server).list_tools }
+    assert_match(/response too large/i, err.message)
+  end
+
+  test "a body just under the cap parses normally" do
+    cap     = Mcp::HttpClient::MAX_RESPONSE_BYTES
+    padding = "y" * (cap - 1024) # comfortably under the cap once wrapped in envelope
+    payload = { jsonrpc: "2.0", id: "x", result: { "tools" => [ { "name" => "search", "description" => padding } ] } }.to_json
+    assert_operator payload.bytesize, :<, cap
+    WebMock.stub_request(:post, @url).to_return(
+      status:  200,
+      headers: { "Content-Type" => "application/json" },
+      body:    payload
+    )
+    result = Mcp::HttpClient.new(@server).list_tools
+    assert_equal "search", result.first[:name]
+  end
+
   test "bearer auth header is injected from auth_payload" do
     @server.update!(auth_type: :bearer, auth_payload: { token: "secret-token" }.to_json)
     body_seen = nil

@@ -11,9 +11,16 @@ class Tool::Internal::RunShellTest < ActiveSupport::TestCase
     mod.singleton_class.define_method(name, original)
   end
   setup do
-    @tmp = Dir.mktmpdir
+    # realpath resolves the macOS /var → /private/var symlink so the cwd the
+    # tool computes matches the workspace root it's compared against.
+    @tmp = File.realpath(Dir.mktmpdir)
     @prev = Rails.application.config.x.mop_home
     Rails.application.config.x.mop_home = @tmp
+    # The global setup seeds Current.project from the fixture (whose
+    # working_directory is the app root, now outside this test's MOP_HOME).
+    # Clear it so the default-fallback tests land in MOP_HOME; individual
+    # tests opt back into a project when they need one.
+    Current.project = nil
     @admin = users(:one)
     @member = users(:member)
     raise "fixture :one must be admin" unless @admin.admin?
@@ -62,6 +69,47 @@ class Tool::Internal::RunShellTest < ActiveSupport::TestCase
     assert_match(/marker\.txt/, result.output)
   ensure
     project&.update_columns(working_directory: original) if defined?(original) && original
+  end
+
+  test "effective_cwd defaults to MOP_HOME when no project is current" do
+    Current.project = nil
+    assert_equal @tmp, Tool::Internal::RunShell.effective_cwd
+  end
+
+  test "effective_cwd returns the project working_directory when inside MOP_HOME" do
+    sub = File.join(@tmp, "repo")
+    FileUtils.mkdir_p(sub)
+    project = users(:one).default_project
+    project.update_columns(working_directory: sub)
+    Current.project = project.reload
+
+    assert_equal sub, Tool::Internal::RunShell.effective_cwd
+  end
+
+  test "effective_cwd raises SandboxEscape when the project escapes MOP_HOME" do
+    outside = File.realpath(Dir.mktmpdir)
+    project = users(:one).default_project
+    project.update_columns(working_directory: outside)
+    Current.project = project.reload
+
+    assert_raises(Tool::Internal::RunShell::SandboxEscape) do
+      Tool::Internal::RunShell.effective_cwd
+    end
+  ensure
+    FileUtils.rm_rf(outside) if outside
+  end
+
+  test "invoke returns a failure when the project working directory escapes the sandbox" do
+    outside = File.realpath(Dir.mktmpdir)
+    project = users(:one).default_project
+    project.update_columns(working_directory: outside)
+    Current.project = project.reload
+
+    result = Tool::Internal::RunShell.invoke(input: { "command" => "echo hi" }, user: @admin)
+    assert result.is_error
+    assert_match(/escapes the workspace sandbox/, result.error)
+  ensure
+    FileUtils.rm_rf(outside) if outside
   end
 
   test "captures non-zero exit" do

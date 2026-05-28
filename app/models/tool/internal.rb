@@ -27,8 +27,13 @@ class Tool::Internal
     # non-admins lose `run_shell` so a runaway model can't shell out to the
     # host. The per-user gate lives here (rather than in Message::Streamable)
     # so any code path that lists the tool surface gets the same answer.
+    #
+    # API-token contexts NEVER see admin-only tools, even for an admin user:
+    # the CSRF-free, bearer-authenticated public API must not expose a path to
+    # `run_shell` on the host. `Current.api_token` is set by
+    # Api::V1::BaseController on successful bearer auth.
     def allowed_for(user)
-      return all_definitions if user&.admin?
+      return all_definitions if user&.admin? && Current.api_token.blank?
 
       all_definitions.reject { |d| d[:name] == "run_shell" }
     end

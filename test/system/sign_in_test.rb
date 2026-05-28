@@ -7,7 +7,9 @@ class SignInTest < ApplicationSystemTestCase
     fill_in "Email", with: "a@b.com"
     fill_in "Password", with: "supersecret123"
     click_button "Sign in"
-    assert_text "Dashboard"
+    # The primary navbar only renders for an authenticated session (the
+    # dashboard heading text has changed across header redesigns).
+    assert_selector "nav[aria-label='Primary']"
   end
 
   test "user signs in with wrong password" do

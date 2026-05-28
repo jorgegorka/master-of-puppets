@@ -31,7 +31,7 @@ class Swarm::TmuxBridgeTest < ActiveSupport::TestCase
   end
 
   test "spawn_worker forwards explicit mission working_directory when set" do
-    @assignment.swarm_mission.update!(working_directory: Rails.root.to_s)
+    @assignment.swarm_mission.update!(working_directory: Rails.root.join("storage/workspace").to_s)
     captured = nil
     assignment = @assignment
     with_singleton_method(AgentsSupervisor::Client, :call, ->(method, params = {}, **) {
@@ -40,7 +40,7 @@ class Swarm::TmuxBridgeTest < ActiveSupport::TestCase
     }) do
       Swarm::TmuxBridge.spawn_worker(@assignment)
     end
-    assert_equal Rails.root.to_s, captured[1][:cwd]
+    assert_equal Rails.root.join("storage/workspace").to_s, captured[1][:cwd]
   end
 
   test "send_keys forwards to swarm.send_keys with submit: false by default" do

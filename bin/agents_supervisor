@@ -189,6 +189,22 @@ module AgentsSupervisor
   # most users, but the supervisor is the right place for this to land
   # once Phase 5 ships a privileged unit.
   class ShellBridge
+    # Allowlist, not blocklist: the child sees ONLY these vars (plus any
+    # LC_* locale vars), enforced by unsetenv_others: true at the spawn site.
+    # A blocklist can never be complete — a newly-introduced secret env var
+    # (a fresh API key, a cloud-credential var) silently leaks until someone
+    # remembers to add it here. Inverting to an allowlist means the default
+    # for any unknown var is "withheld". PATH/HOME let the command resolve
+    # and run; LANG/TERM keep tooling sane. AWS_*, MOP_* (esp.
+    # MOP_SUPERVISOR_SOCKET), DATABASE_URL, RAILS_MASTER_KEY, SECRET_KEY_BASE,
+    # ANTHROPIC_API_KEY, OPENAI_API_KEY, etc. are all withheld by omission.
+    ALLOWLIST     = %w[PATH HOME LANG TERM].freeze
+    LOCALE_PREFIX = "LC_".freeze
+
+    # Retained as belt-and-suspenders / documentation of the highest-value
+    # secrets the child must never see. The allowlist above is the real fix;
+    # these are also nil'd explicitly so they're scrubbed even if one is ever
+    # mistakenly added to ALLOWLIST.
     SCRUBBED = %w[
       DATABASE_URL
       RAILS_MASTER_KEY
@@ -210,8 +226,8 @@ module AgentsSupervisor
     MAX_OUTPUT_BYTES = 64 * 1024
 
     def run(command:, cwd:, timeout: 30, **)
-      env  = SCRUBBED.zip([ nil ] * SCRUBBED.size).to_h
-      opts = { chdir: cwd, pgroup: true, **RLIMITS }
+      env  = build_env
+      opts = { chdir: cwd, pgroup: true, unsetenv_others: true, **RLIMITS }
       opts[:uid] = Integer(ENV["MOP_RUN_SHELL_UID"]) if ENV["MOP_RUN_SHELL_UID"] && Process.uid.zero?
 
       r_out, w_out = IO.pipe
@@ -256,6 +272,18 @@ module AgentsSupervisor
     end
 
     private
+      # Build the minimal env handed to the child. Paired with
+      # unsetenv_others: true so the spawned command inherits ONLY these vars
+      # — no AWS_*, no MOP_SUPERVISOR_SOCKET, no API keys, no DB URLs. SCRUBBED
+      # entries are nil'd explicitly as belt-and-suspenders against a future
+      # mistake adding one of them to ALLOWLIST.
+      def build_env
+        env = ENV.slice(*ALLOWLIST)
+        env.merge!(ENV.select { |k, _| k.start_with?(LOCALE_PREFIX) })
+        SCRUBBED.each { |k| env[k] = nil }
+        env
+      end
+
       def wait_with_timeout(pid, timeout)
         deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout.to_f
         loop do
@@ -321,6 +349,18 @@ module AgentsSupervisor
       FileUtils.mkdir_p(FIFO_DIR)
     end
 
+    # SECURITY / TRUST BOUNDARY: unlike ShellBridge#run, the interactive shell
+    # spawned in this tmux pane gets NO rlimits and inherits the supervisor's
+    # full environment. This is intentional — the terminal is an interactive
+    # admin UX surface where wrapping the pane command in a ulimit/env-scrub
+    # shim would break the very thing the user is here to use (a CPU/AS cap
+    # would kill long-running builds; unsetting env would defeat the point of
+    # a project shell). The session is gated upstream (only the owning user
+    # can open a TerminalChannel) so the operator is launching a shell as
+    # themselves. FOLLOWUP: if terminals are ever exposed to less-trusted
+    # callers, revisit this — a per-pane `bash -lc 'ulimit ...; exec $SHELL'`
+    # wrapper plus an allowlisted env is the path, but it must be validated
+    # against interactive UX (resize, job control, TERM handling) first.
     def create(session_id:, cwd:, cols:, rows:, **)
       sid  = coerce_session_id(session_id)
       cols = Integer(cols)
@@ -437,6 +477,15 @@ module AgentsSupervisor
       FileUtils.mkdir_p(FIFO_DIR)
     end
 
+    # SECURITY / TRUST BOUNDARY: like TmuxBridge#create, the swarm worker pane
+    # gets NO rlimits and inherits the supervisor's environment. A swarm worker
+    # IS an interactive Claude Code session (see launch_claude) driven by the
+    # owning user's own agent profile, so a CPU/AS cap would kill legitimate
+    # long-running agent work and an env scrub would strip the credentials the
+    # CLI needs. The trust model: the worker runs as the same UID and on behalf
+    # of the user who authored the mission. FOLLOWUP: if worker panes ever run
+    # untrusted third-party code, this pane needs the same ulimit/env-scrub
+    # wrapper noted in TmuxBridge#create, validated for interactive UX first.
     def create(assignment_id:, profile_slug:, cwd:, cols: 120, rows: 40, provider: nil, model: nil, **)
       aid  = coerce_assignment_id(assignment_id)
       cols = Integer(cols)
@@ -616,11 +665,13 @@ FileUtils.mkdir_p(socket_path.dirname)
 File.delete(socket_path) if File.exist?(socket_path)
 
 server = UNIXServer.new(socket_path.to_s)
-# SECURITY: 0600 keeps other local UIDs from connecting. Peer-credential
-# auth (SO_PEERCRED on Linux, getpeereid on macOS) is the proper gate
-# once Phase 4 layers tmux + MCP spawns onto this socket; until then
-# filesystem perms are the only thing between an unprivileged process
-# and `memory.changed` paths leaking + RPC commands executing.
+# SECURITY: two layers. (1) 0600 socket perms keep other local UIDs from
+# opening the socket at all. (2) Per-connection getpeereid peer-credential
+# auth in the accept loop below is the authoritative gate — it rejects any
+# connection whose peer euid differs from the supervisor's uid (SO_PEERCRED
+# on Linux, LOCAL_PEERCRED/getpeereid on macOS). Together they keep an
+# unprivileged other-user process from leaking `memory.changed` paths or
+# executing RPC commands. Same-UID children remain trusted by design.
 File.chmod(0o600, socket_path.to_s)
 
 shutdown_r, shutdown_w = IO.pipe
@@ -715,6 +766,31 @@ loop do
 
   client = server.accept_nonblock(exception: false)
   next if client == :wait_readable
+
+  # Peer-credential auth: only accept connections from a process running as
+  # the same UID as the supervisor. The 0600 socket perms already block
+  # other UIDs from opening it, but getpeereid is the authoritative gate and
+  # closes the window where a more permissive umask or an inherited fd could
+  # otherwise let a foreign-UID process through. UNIXSocket#getpeereid
+  # returns [euid, egid] (SO_PEERCRED on Linux / LOCAL_PEERCRED on macOS).
+  #
+  # TRUST BOUNDARY: same-UID processes (including any child this supervisor
+  # spawns) are still trusted — peer creds can't distinguish them and aren't
+  # meant to. This only stops *other local users* on the host.
+  begin
+    peer_euid, = client.getpeereid
+    unless peer_euid == Process.uid
+      Rails.logger.warn("[agents_supervisor] rejecting connection from uid=#{peer_euid} (expected #{Process.uid})")
+      client.close rescue nil
+      next
+    end
+  rescue => e
+    # If peer creds can't be read for any reason, fail closed: drop the
+    # connection rather than serve a caller we can't authenticate.
+    Rails.logger.warn("[agents_supervisor] could not read peer creds, dropping connection: #{e.class}: #{e.message}")
+    client.close rescue nil
+    next
+  end
 
   pump = AgentsSupervisor::ConnectionPump.new(
     client,

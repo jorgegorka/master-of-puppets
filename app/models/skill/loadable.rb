@@ -41,6 +41,11 @@ module Skill::Loadable
       find_or_initialize_by(source_path: path).load_from_path!
     rescue MalformedSkill => e
       Rails.logger.warn("[Skill::Loadable] skipping #{path}: #{e.message}")
+    rescue ActiveRecord::RecordInvalid => e
+      # A duplicate skill name collides on the unique slug. One bad file must
+      # not abort the whole reload pass, so log + skip just like a malformed
+      # file rather than letting the RecordInvalid bubble out of reload_from_disk.
+      Rails.logger.warn("[Skill::Loadable] skipping #{path}: #{e.message}")
     end
   end
 
@@ -82,7 +87,13 @@ module Skill::Loadable
     @pending_fts_body = nil
     reindex_fts_entry!(slug: slug, name: name, category: category,
                        description: description.to_s, body: body)
-  rescue ActiveRecord::StatementInvalid
+  rescue StandardError
+    # The AR row is already committed but the FTS write failed, so body_digest
+    # now points at content that has no (or a partial) FTS row. Reset it to ""
+    # so the next reload/reindex pass re-runs and self-heals. Previously this
+    # only caught StatementInvalid, leaving any other failure to advance the
+    # digest with no FTS row — load_from_path! would then early-return forever
+    # and the skill stayed permanently unsearchable. Re-raise after resetting.
     update_columns(body_digest: "")
     raise
   end

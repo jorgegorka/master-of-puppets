@@ -46,7 +46,30 @@ class Project < ApplicationRecord
       end
       unless File.directory?(raw)
         errors.add(:working_directory, "is not an existing directory")
+        return
       end
+      unless within_workspace?(raw)
+        errors.add(:working_directory, "must be inside the workspace (#{mop_home})")
+      end
+    end
+
+    # Containment guard: the working_directory must resolve (via realpath, so
+    # symlinks can't smuggle the path back out) to the workspace root itself or
+    # a directory beneath it. This is what keeps `run_shell` and the tmux
+    # bridges sandboxed inside ${MOP_HOME} — a project pointing anywhere on the
+    # host filesystem would be a sandbox escape.
+    def within_workspace?(raw)
+      base   = Pathname.new(mop_home).realpath.to_s
+      target = Pathname.new(raw).realpath.to_s
+      target == base || target.start_with?(base + File::SEPARATOR)
+    rescue Errno::ENOENT
+      # realpath raises if the workspace root or target vanished out from under
+      # us; treat an unresolvable path as out-of-bounds rather than allowing it.
+      false
+    end
+
+    def mop_home
+      Rails.application.config.x.mop_home.to_s
     end
 
     # The partial unique index in SQLite enforces this at the DB level, but

@@ -12,7 +12,7 @@ class Terminal::SweepJobTest < ActiveJob::TestCase
   end
 
   test "is scheduled in recurring config" do
-    cfg = YAML.load_file(Rails.root.join("config/recurring.yml"))
+    cfg = YAML.load_file(Rails.root.join("config/recurring.yml"), aliases: true)
     assert_includes cfg.fetch("production").keys, "sweep_terminals"
     assert_equal "Terminal::SweepJob", cfg.dig("production", "sweep_terminals", "class")
   end

@@ -17,9 +17,17 @@ module OpenaiCompat
     module_function
 
     def infer_provider(model)
-      return "openai"    if OPENAI_PREFIXES.any?    { |p| model.start_with?(p) }
-      return "anthropic" if ANTHROPIC_PREFIXES.any? { |p| model.start_with?(p) }
-      return "ollama"    if OLLAMA_PREFIXES.any?    { |p| model.start_with?(p) } || model.include?(":")
+      # OpenAI fine-tunes carry an "ft:" prefix and embed colons
+      # (e.g. "ft:gpt-4o-2024-08-06:my-org::abc123"). Strip the ft: wrapper and
+      # match the base model so they don't get mis-routed to Ollama by the
+      # colon heuristic below.
+      base = model.start_with?("ft:") ? model.sub(/\Aft:/, "") : model
+
+      return "openai"    if OPENAI_PREFIXES.any?    { |p| base.start_with?(p) }
+      return "anthropic" if ANTHROPIC_PREFIXES.any? { |p| base.start_with?(p) }
+      # The colon heuristic (Ollama tags like "llama3:8b") must run *after* the
+      # OpenAI/Anthropic prefix checks so colon-bearing OpenAI fine-tunes win.
+      return "ollama"    if OLLAMA_PREFIXES.any?    { |p| base.start_with?(p) } || model.include?(":")
 
       DEFAULT_PROVIDER
     end

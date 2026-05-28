@@ -33,6 +33,17 @@ development:
 # Warning: The database defined as "test" will be erased and
 # re-generated from your development database when you run "rake".
 # Do not set this db to the same as development or production.
+#
+# Intentional divergence: test defines only primary + content, not the
+# cache/queue/cable DBs that dev/prod carry. Nothing under test routes to
+# those connections, so adding them would only create empty DBs that must be
+# created/migrated but are never read:
+#   * cache  — test.rb sets `config.cache_store = :null_store` (no solid_cache).
+#   * cable  — cable.yml's test env uses `adapter: test` (no solid_cable).
+#   * queue  — test.rb never sets `queue_adapter = :solid_queue`; jobs run via
+#              the default test adapter, so Solid Queue's `queue` DB is unused.
+# Keep this list in sync only if/when the test env starts using one of those
+# Solid* backends.
 test:
   primary:
     <<: *default

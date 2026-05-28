@@ -47,6 +47,21 @@ module Api
           token.authenticate_used!
         end
 
+        # Renders a 403 OpenAI-shape error and halts the action unless the
+        # authenticated token carries `scope`. Endpoints declare the scope they
+        # need (e.g. `before_action -> { require_scope!("chat") }`); a token
+        # with no declared scopes is unrestricted and always passes.
+        def require_scope!(scope)
+          return if Current.api_token&.permits?(scope)
+
+          render_openai_error(
+            message: "This API key does not have the required scope: #{scope}.",
+            type:    "invalid_request_error",
+            code:    "insufficient_scope",
+            status:  :forbidden
+          )
+        end
+
         # Extracts the "<prefix>.<secret>" payload from the Authorization
         # header. Returns nil for missing or malformed (non-Bearer) values so
         # the caller can render a 401. Uses BEARER_REGEX (shared with
@@ -68,6 +83,31 @@ module Api
               code:    code
             }
           }
+        end
+
+        # 429 envelope for an upstream Llm::RateLimited. Mirrors OpenAI's own
+        # rate-limit error shape and sets Retry-After so well-behaved clients
+        # back off for the provider-advised interval.
+        def render_rate_limited(retry_after)
+          response.headers["Retry-After"] = retry_after.to_i.to_s if retry_after
+          render_openai_error(
+            message: "Rate limit reached. Please retry after #{retry_after.to_i} seconds.",
+            type:    "rate_limit_error",
+            code:    "rate_limit_exceeded",
+            status:  :too_many_requests
+          )
+        end
+
+        # 500 envelope for anything that escaped the per-endpoint rescues
+        # (tool-loop blowups, unexpected adapter failures). Keeps the wire
+        # shape OpenAI-compatible instead of leaking an HTML 500 page.
+        def render_server_error(message = "The server had an error processing your request.")
+          render_openai_error(
+            message: message,
+            type:    "server_error",
+            code:    "server_error",
+            status:  :internal_server_error
+          )
         end
     end
   end
