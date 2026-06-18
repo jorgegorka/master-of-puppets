@@ -42,7 +42,7 @@ gem "image_processing", "~> 1.2"
 
 # AI provider SDKs
 gem "anthropic", "~> 1.41"
-gem "faraday", "~> 2.10"
+gem "faraday", "~> 2.14"
 
 # Cron parsing for ScheduledJob
 gem "fugit", "~> 1.11"
