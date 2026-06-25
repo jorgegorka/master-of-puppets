@@ -41,7 +41,7 @@ gem "thruster", require: false
 gem "image_processing", "~> 1.2"
 
 # AI provider SDKs
-gem "anthropic", "~> 1.41"
+gem "anthropic", "~> 1.50"
 gem "faraday", "~> 2.10"
 
 # Cron parsing for ScheduledJob
