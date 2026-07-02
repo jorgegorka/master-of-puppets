@@ -45,7 +45,7 @@ gem "anthropic", "~> 1.41"
 gem "faraday", "~> 2.10"
 
 # Cron parsing for ScheduledJob
-gem "fugit", "~> 1.11"
+gem "fugit", "~> 1.12"
 
 # Password hashing
 gem "bcrypt", "~> 3.1.7"
